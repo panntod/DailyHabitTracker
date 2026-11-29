@@ -1,64 +1,89 @@
 package com.dailyhabit.repository;
 
-import com.dailyhabit.config.Database;
+import com.dailyhabit.config.DatabaseConnection;
 import com.dailyhabit.model.User;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Timestamp;
-import java.util.Optional;
+import java.sql.*;
+import java.time.LocalDateTime;
 
-/** Akses data tabel users. */
 public class UserRepository {
+    private final DatabaseConnection dbConnection;
 
-    public Optional<User> findByUsername(String username) {
-        String sql = "SELECT id, name, username, password_hash, created_at FROM users WHERE username = ?";
-        try (Connection c = Database.connect();
-             PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, username);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (!rs.next()) return Optional.empty();
-                Timestamp ts = rs.getTimestamp("created_at");
-                return Optional.of(new User(
-                        rs.getInt("id"),
-                        rs.getString("name"),
-                        rs.getString("username"),
-                        rs.getString("password_hash"),
-                        ts == null ? null : ts.toLocalDateTime()));
-            }
-        } catch (SQLException e) {
-            throw new RuntimeException("Gagal membaca data user: " + e.getMessage(), e);
-        }
+    public UserRepository() {
+        this.dbConnection = DatabaseConnection.getInstance();
     }
 
-    public boolean existsByUsername(String username) {
-        String sql = "SELECT 1 FROM users WHERE username = ?";
-        try (Connection c = Database.connect();
-             PreparedStatement ps = c.prepareStatement(sql)) {
+    public User save(User user) throws SQLException {
+        String sql = "INSERT INTO users (name, username, password_hash, created_at) " +
+                     "VALUES (?, ?, ?, ?) RETURNING id, created_at";
+        try (Connection conn = dbConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, user.getName());
+            ps.setString(2, user.getUsername());
+            ps.setString(3, user.getPasswordHash());
+            LocalDateTime now = user.getCreatedAt() != null ? user.getCreatedAt() : LocalDateTime.now();
+            ps.setTimestamp(4, Timestamp.valueOf(now));
+
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    user.setId(rs.getInt("id"));
+                    user.setCreatedAt(rs.getTimestamp("created_at").toLocalDateTime());
+                    return user;
+                }
+            }
+        }
+        return null;
+    }
+
+    public User findByUsername(String username) throws SQLException {
+        String sql = "SELECT id, name, username, password_hash, created_at FROM users WHERE LOWER(username) = LOWER(?)";
+        try (Connection conn = dbConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, username);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return mapRowToUser(rs);
+                }
+            }
+        }
+        return null;
+    }
+
+    public User findById(int id) throws SQLException {
+        String sql = "SELECT id, name, username, password_hash, created_at FROM users WHERE id = ?";
+        try (Connection conn = dbConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return mapRowToUser(rs);
+                }
+            }
+        }
+        return null;
+    }
+
+    public boolean existsByUsername(String username) throws SQLException {
+        String sql = "SELECT 1 FROM users WHERE LOWER(username) = LOWER(?)";
+        try (Connection conn = dbConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, username);
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next();
             }
-        } catch (SQLException e) {
-            throw new RuntimeException("Gagal memeriksa username: " + e.getMessage(), e);
         }
     }
 
-    public User insert(User user) {
-        String sql = "INSERT INTO users (name, username, password_hash) VALUES (?, ?, ?) RETURNING id";
-        try (Connection c = Database.connect();
-             PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, user.getName());
-            ps.setString(2, user.getUsername());
-            ps.setString(3, user.getPasswordHash());
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) user.setId(rs.getInt(1));
-            }
-            return user;
-        } catch (SQLException e) {
-            throw new RuntimeException("Gagal menyimpan user: " + e.getMessage(), e);
+    private User mapRowToUser(ResultSet rs) throws SQLException {
+        User user = new User();
+        user.setId(rs.getInt("id"));
+        user.setName(rs.getString("name"));
+        user.setUsername(rs.getString("username"));
+        user.setPasswordHash(rs.getString("password_hash"));
+        Timestamp ts = rs.getTimestamp("created_at");
+        if (ts != null) {
+            user.setCreatedAt(ts.toLocalDateTime());
         }
+        return user;
     }
 }

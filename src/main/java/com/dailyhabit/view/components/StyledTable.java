@@ -65,7 +65,7 @@ public final class StyledTable {
                 setBackground(Color.WHITE);
                 setForeground(Theme.TEXT);
                 setFont(Theme.font(Font.BOLD, 12));
-                setHorizontalAlignment(c == statusColumn ? CENTER : LEFT);
+                setHorizontalAlignment(c == statusColumn || isCentered(tb, c) ? CENTER : LEFT);
                 setBorder(BorderFactory.createCompoundBorder(
                         BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.LINE),
                         new EmptyBorder(0, 10, 0, 10)));
@@ -86,24 +86,80 @@ public final class StyledTable {
         lbl.setFont(Theme.font(Font.BOLD, 16));
         lbl.setForeground(Theme.TEXT);
 
+        card.add(lbl, BorderLayout.NORTH);
+        card.add(scroll(table), BorderLayout.CENTER);
+        return card;
+    }
+
+    /** Scroll pane transparan di atas latar halaman, untuk daftar kartu (HabitCard). */
+    public static JScrollPane scrollList(JComponent content) {
+        JScrollPane sp = new JScrollPane(content);
+        sp.setBorder(BorderFactory.createEmptyBorder());
+        sp.setOpaque(false);
+        sp.getViewport().setOpaque(false);
+        sp.getVerticalScrollBar().setUnitIncrement(16);
+        slim(sp.getVerticalScrollBar(), Theme.BG);
+        return sp;
+    }
+
+    /** Scroll pane bergaya (tanpa border, scrollbar tipis) untuk tabel. */
+    public static JScrollPane scroll(JTable table) {
         JScrollPane sp = new JScrollPane(table);
         sp.setBorder(BorderFactory.createEmptyBorder());
         sp.getViewport().setBackground(Color.WHITE);
         slim(sp.getVerticalScrollBar());
         slim(sp.getHorizontalScrollBar());
+        return sp;
+    }
 
-        card.add(lbl, BorderLayout.NORTH);
-        card.add(sp, BorderLayout.CENTER);
-        return card;
+    // ---------- helper untuk tabel yang datanya berubah ----------
+
+    /** Ganti seluruh isi tabel (dipanggil setelah data dari controller tiba). */
+    public static void setRows(JTable table, Object[][] rows) {
+        DefaultTableModel m = (DefaultTableModel) table.getModel();
+        m.setRowCount(0);
+        for (Object[] r : rows) m.addRow(r);
+    }
+
+    /** Lebar awal tiap kolom (urut sesuai kolom). */
+    public static void setWidths(JTable table, int... widths) {
+        for (int i = 0; i < widths.length && i < table.getColumnCount(); i++) {
+            table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
+        }
+    }
+
+    /** Ratakan tengah kolom tertentu (isi sel dan judul kolom). */
+    public static void centerColumns(JTable table, int... cols) {
+        java.util.Set<Integer> set = new java.util.HashSet<>();
+        for (int c : cols) set.add(c);
+        table.putClientProperty("centerCols", set);
+        for (int c : cols) {
+            if (table.getColumnModel().getColumn(c).getCellRenderer() instanceof BadgeRenderer) continue;
+            table.getColumnModel().getColumn(c).setCellRenderer(new DefaultTableCellRenderer() {
+                @Override
+                public Component getTableCellRendererComponent(JTable tb, Object v, boolean sel,
+                                                               boolean foc, int r, int cc) {
+                    Component comp = super.getTableCellRendererComponent(tb, v, sel, false, r, cc);
+                    setHorizontalAlignment(CENTER);
+                    setBorder(new EmptyBorder(0, 10, 0, 10));
+                    return comp;
+                }
+            });
+        }
+    }
+
+    private static boolean isCentered(JTable t, int col) {
+        Object o = t.getClientProperty("centerCols");
+        return o instanceof java.util.Set && ((java.util.Set<?>) o).contains(col);
     }
 
     // ---------- badge status ----------
 
     private static Color badgeColor(String label) {
         switch (label) {
-            case "SELESAI": case "APPROVED": return new Color(0x7B80F0);
+            case "SELESAI": case "COMPLETED": case "YA": case "APPROVED": return new Color(0x7B80F0);
             case "BELUM": case "PENDING":    return new Color(0xB45DF0);
-            case "TERLEWAT": case "REJECT":  return new Color(0xE3C527);
+            case "TERLEWAT": case "TIDAK": case "REJECT":  return new Color(0xE3C527);
             default:                         return Theme.MUTED;
         }
     }
@@ -142,16 +198,21 @@ public final class StyledTable {
     // ---------- scrollbar tipis ----------
 
     private static void slim(JScrollBar bar) {
+        slim(bar, Color.WHITE);
+    }
+
+    /** Scrollbar tipis dengan warna track tertentu (agar menyatu dengan latar). */
+    public static void slim(JScrollBar bar, Color track) {
         bar.setPreferredSize(new Dimension(8, 8));
         bar.setUI(new BasicScrollBarUI() {
             @Override protected void configureScrollBarColors() {
                 thumbColor = new Color(0xCDD1E0);
-                trackColor = Color.WHITE;
+                trackColor = track;
             }
             @Override protected JButton createDecreaseButton(int o) { return zeroButton(); }
             @Override protected JButton createIncreaseButton(int o) { return zeroButton(); }
             @Override protected void paintTrack(Graphics g, JComponent c, Rectangle r) {
-                g.setColor(Color.WHITE);
+                g.setColor(track);
                 g.fillRect(r.x, r.y, r.width, r.height);
             }
             @Override protected void paintThumb(Graphics g, JComponent c, Rectangle r) {

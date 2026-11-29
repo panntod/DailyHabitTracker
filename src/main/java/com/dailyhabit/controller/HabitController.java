@@ -2,75 +2,250 @@ package com.dailyhabit.controller;
 
 import com.dailyhabit.model.Category;
 import com.dailyhabit.model.Habit;
-import com.dailyhabit.repository.CategoryRepository;
-import com.dailyhabit.repository.HabitLogRepository;
-import com.dailyhabit.repository.HabitRepository;
+import com.dailyhabit.model.HabitLog;
+import com.dailyhabit.model.User;
+import com.dailyhabit.service.HabitService;
 
+import javax.swing.*;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.function.Consumer;
 
-/**
- * Semua yang berhubungan dengan habit milik satu user: tambah, ubah, hapus, cari,
- * serta menyelesaikan / membatalkan habit hari ini.
- * Dipakai oleh DailyHabitPanel dan ManageHabitPanel.
- */
 public class HabitController {
-    private final HabitRepository habits = new HabitRepository();
-    private final HabitLogRepository logs = new HabitLogRepository();
-    private final CategoryRepository categories = new CategoryRepository();
-    private final int userId;
+    private final HabitService habitService;
 
-    public HabitController(int userId) {
-        this.userId = userId;
+    public HabitController() {
+        this.habitService = new HabitService();
     }
 
-    public List<Category> categories() {
-        return categories.findAll();
+    public HabitController(HabitService habitService) {
+        this.habitService = habitService;
     }
 
-    /** Habit aktif milik user, dengan completedCount dan completedToday sudah terisi. */
-    public List<Habit> todayHabits() {
-        LocalDate today = LocalDate.now();
-        // TODO:
-        //  1. habits.findByUser(userId)
-        //  2. untuk tiap habit: setCompletedToday(logs.exists(habitId, today))
-        //  3. untuk habit mingguan: setCompletedCount(logs.countByHabitBetween(habitId, awal minggu, akhir minggu))
-        //     (pakai DateUtils.startOfWeek / endOfWeek)
-        throw new UnsupportedOperationException("TODO");
+    public void loadHabits(boolean activeOnly, Consumer<List<Habit>> onSuccess, Consumer<String> onError) {
+        User user = LoginController.getCurrentUser();
+        if (user == null) {
+            onError.accept("Pengguna belum login.");
+            return;
+        }
+
+        SwingWorker<List<Habit>, Void> worker = new SwingWorker<>() {
+            @Override
+            protected List<Habit> doInBackground() throws Exception {
+                return habitService.getHabitsByUser(user.getId(), activeOnly);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    List<Habit> list = get();
+                    onSuccess.accept(list);
+                } catch (Exception e) {
+                    Throwable cause = e.getCause() != null ? e.getCause() : e;
+                    onError.accept(cause.getMessage());
+                }
+            }
+        };
+        worker.execute();
     }
 
-    public List<Habit> search(String keyword) {
-        return habits.search(userId, keyword);
+    public void searchHabits(String keyword, Consumer<List<Habit>> onSuccess, Consumer<String> onError) {
+        User user = LoginController.getCurrentUser();
+        if (user == null) {
+            onError.accept("Pengguna belum login.");
+            return;
+        }
+
+        SwingWorker<List<Habit>, Void> worker = new SwingWorker<>() {
+            @Override
+            protected List<Habit> doInBackground() throws Exception {
+                return habitService.searchHabits(user.getId(), keyword);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    List<Habit> list = get();
+                    onSuccess.accept(list);
+                } catch (Exception e) {
+                    Throwable cause = e.getCause() != null ? e.getCause() : e;
+                    onError.accept(cause.getMessage());
+                }
+            }
+        };
+        worker.execute();
     }
 
-    public Habit add(String name, String desc, int categoryId, String type, int target) {
-        // TODO:
-        //  1. validasi pakai ValidationUtils
-        //  2. buat DailyHabit atau WeeklyHabit sesuai type ("DAILY" / "WEEKLY")
-        //  3. habits.insert(habit)
-        throw new UnsupportedOperationException("TODO");
+    public void createHabit(String name, String description, int categoryId, String habitType, int target,
+                            Runnable onSuccess, Consumer<String> onError) {
+        User user = LoginController.getCurrentUser();
+        if (user == null) {
+            onError.accept("Pengguna belum login.");
+            return;
+        }
+
+        SwingWorker<Habit, Void> worker = new SwingWorker<>() {
+            @Override
+            protected Habit doInBackground() throws Exception {
+                return habitService.createHabit(user.getId(), name, description, categoryId, habitType, target);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    get();
+                    onSuccess.run();
+                } catch (Exception e) {
+                    Throwable cause = e.getCause() != null ? e.getCause() : e;
+                    onError.accept(cause.getMessage());
+                }
+            }
+        };
+        worker.execute();
     }
 
-    public boolean edit(Habit habit) {
-        // TODO: validasi, lalu habits.update(habit)
-        throw new UnsupportedOperationException("TODO");
+    public void updateHabit(Habit habit, Runnable onSuccess, Consumer<String> onError) {
+        SwingWorker<Boolean, Void> worker = new SwingWorker<>() {
+            @Override
+            protected Boolean doInBackground() throws Exception {
+                return habitService.updateHabit(habit);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    boolean ok = get();
+                    if (ok) {
+                        onSuccess.run();
+                    } else {
+                        onError.accept("Gagal memperbarui habit.");
+                    }
+                } catch (Exception e) {
+                    Throwable cause = e.getCause() != null ? e.getCause() : e;
+                    onError.accept(cause.getMessage());
+                }
+            }
+        };
+        worker.execute();
     }
 
-    public boolean remove(int habitId) {
-        // TODO: habits.delete(habitId, userId)  (UI wajib konfirmasi ganda; log ikut terhapus lewat CASCADE)
-        throw new UnsupportedOperationException("TODO");
+    public void deleteHabit(int habitId, Runnable onSuccess, Consumer<String> onError) {
+        User user = LoginController.getCurrentUser();
+        if (user == null) {
+            onError.accept("Pengguna belum login.");
+            return;
+        }
+
+        SwingWorker<Boolean, Void> worker = new SwingWorker<>() {
+            @Override
+            protected Boolean doInBackground() throws Exception {
+                return habitService.deleteHabit(habitId, user.getId());
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    boolean ok = get();
+                    if (ok) {
+                        onSuccess.run();
+                    } else {
+                        onError.accept("Gagal menghapus habit.");
+                    }
+                } catch (Exception e) {
+                    Throwable cause = e.getCause() != null ? e.getCause() : e;
+                    onError.accept(cause.getMessage());
+                }
+            }
+        };
+        worker.execute();
     }
 
-    public boolean complete(int habitId) {
-        // TODO:
-        //  1. pastikan habit milik user: habits.findById(habitId, userId)
-        //  2. tolak jika sudah selesai hari ini: logs.exists(habitId, today)
-        //  3. logs.insert(habitId, today)
-        throw new UnsupportedOperationException("TODO");
+    public void completeHabit(int habitId, LocalDate date, Runnable onSuccess, Consumer<String> onError) {
+        SwingWorker<Boolean, Void> worker = new SwingWorker<>() {
+            @Override
+            protected Boolean doInBackground() throws Exception {
+                return habitService.completeHabit(habitId, date);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    get();
+                    onSuccess.run();
+                } catch (Exception e) {
+                    Throwable cause = e.getCause() != null ? e.getCause() : e;
+                    onError.accept(cause.getMessage());
+                }
+            }
+        };
+        worker.execute();
     }
 
-    public boolean undo(int habitId) {
-        // TODO: pastikan habit milik user, lalu logs.delete(habitId, today)
-        throw new UnsupportedOperationException("TODO");
+    public void undoCompletion(int habitId, LocalDate date, Runnable onSuccess, Consumer<String> onError) {
+        SwingWorker<Boolean, Void> worker = new SwingWorker<>() {
+            @Override
+            protected Boolean doInBackground() throws Exception {
+                return habitService.undoCompletion(habitId, date);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    get();
+                    onSuccess.run();
+                } catch (Exception e) {
+                    Throwable cause = e.getCause() != null ? e.getCause() : e;
+                    onError.accept(cause.getMessage());
+                }
+            }
+        };
+        worker.execute();
+    }
+
+    public void loadCategories(Consumer<List<Category>> onSuccess, Consumer<String> onError) {
+        SwingWorker<List<Category>, Void> worker = new SwingWorker<>() {
+            @Override
+            protected List<Category> doInBackground() throws Exception {
+                return habitService.getAllCategories();
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    onSuccess.accept(get());
+                } catch (Exception e) {
+                    Throwable cause = e.getCause() != null ? e.getCause() : e;
+                    onError.accept(cause.getMessage());
+                }
+            }
+        };
+        worker.execute();
+    }
+
+    public void loadHistory(LocalDate start, LocalDate end, Integer categoryId,
+                            Consumer<List<HabitLog>> onSuccess, Consumer<String> onError) {
+        User user = LoginController.getCurrentUser();
+        if (user == null) {
+            onError.accept("Pengguna belum login.");
+            return;
+        }
+
+        SwingWorker<List<HabitLog>, Void> worker = new SwingWorker<>() {
+            @Override
+            protected List<HabitLog> doInBackground() throws Exception {
+                return habitService.getHistoryLogs(user.getId(), start, end, categoryId);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    onSuccess.accept(get());
+                } catch (Exception e) {
+                    Throwable cause = e.getCause() != null ? e.getCause() : e;
+                    onError.accept(cause.getMessage());
+                }
+            }
+        };
+        worker.execute();
     }
 }

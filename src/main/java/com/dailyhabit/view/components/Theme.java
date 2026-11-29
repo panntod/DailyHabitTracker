@@ -1,6 +1,9 @@
 package com.dailyhabit.view.components;
 
 import javax.swing.BorderFactory;
+import javax.swing.JComboBox;
+import javax.swing.JLabel;
+import javax.swing.JSpinner;
 import javax.swing.JTextField;
 import javax.swing.border.LineBorder;
 import java.awt.Color;
@@ -55,5 +58,52 @@ public final class Theme {
         f.setBorder(BorderFactory.createCompoundBorder(
                 new LineBorder(new Color(0xD5D9E6), 1, true),
                 BorderFactory.createEmptyBorder(8, 10, 8, 10)));
+    }
+
+    /** Kolom input versi besar untuk layar Login/Registrasi. */
+    public static void styleAuthField(JTextField f) {
+        f.setFont(font(Font.PLAIN, 16));
+        f.setForeground(TEXT);
+        f.setBorder(BorderFactory.createCompoundBorder(
+                new LineBorder(new Color(0xD5D9E6), 1, true),
+                BorderFactory.createEmptyBorder(12, 14, 12, 14)));
+    }
+
+    /** Label judul field pada form. */
+    public static JLabel fieldLabel(String text) {
+        JLabel l = new JLabel(text);
+        l.setFont(font(Font.BOLD, 12));
+        l.setForeground(TEXT);
+        return l;
+    }
+
+    /** Label status satu baris (pesan info / error di bawah form atau di atas tabel). */
+    public static JLabel statusLabel(String text) {
+        JLabel l = new JLabel(text);
+        l.setFont(font(Font.PLAIN, 12));
+        l.setForeground(MUTED);
+        return l;
+    }
+
+    public static final Color ERROR = new Color(0xE03A5E);
+
+    public static void styleCombo(JComboBox<?> c) {
+        c.setFont(font(Font.PLAIN, 13));
+        c.setForeground(TEXT);
+        c.setBackground(Color.WHITE);
+        c.setBorder(BorderFactory.createCompoundBorder(
+                new LineBorder(new Color(0xD5D9E6), 1, true),
+                BorderFactory.createEmptyBorder(3, 4, 3, 2)));
+    }
+
+    public static void styleSpinner(JSpinner s) {
+        s.setFont(font(Font.PLAIN, 13));
+        s.setBorder(new LineBorder(new Color(0xD5D9E6), 1, true));
+        if (s.getEditor() instanceof JSpinner.DefaultEditor) {
+            JTextField tf = ((JSpinner.DefaultEditor) s.getEditor()).getTextField();
+            tf.setFont(font(Font.PLAIN, 13));
+            tf.setForeground(TEXT);
+            tf.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
+        }
     }
 }

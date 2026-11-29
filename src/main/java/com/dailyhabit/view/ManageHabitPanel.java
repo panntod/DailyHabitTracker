@@ -1,30 +1,349 @@
 package com.dailyhabit.view;
 
+import com.dailyhabit.controller.HabitController;
+import com.dailyhabit.model.Category;
+import com.dailyhabit.model.DailyHabit;
+import com.dailyhabit.model.Habit;
+import com.dailyhabit.view.components.CustomButton;
+import com.dailyhabit.view.components.RoundedPanel;
 import com.dailyhabit.view.components.StyledTable;
 import com.dailyhabit.view.components.Theme;
 
+import javax.swing.BorderFactory;
+import javax.swing.JComboBox;
+import javax.swing.JDialog;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JSpinner;
 import javax.swing.JTable;
+import javax.swing.JTextField;
+import javax.swing.ListSelectionModel;
+import javax.swing.SpinnerNumberModel;
+import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 import java.awt.BorderLayout;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.Frame;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
+import java.util.ArrayList;
+import java.util.List;
 
 public class ManageHabitPanel extends JPanel {
+    private final HabitController habitController;
+    private final Runnable onDataChanged;
+    private final List<Category> categories = new ArrayList<>();
+    private final List<Habit> loadedHabits = new ArrayList<>();
 
-    public ManageHabitPanel() {
+    private JTable table;
+    private JTextField txtSearch;
+    private JLabel lblStatus;
+
+    public ManageHabitPanel(HabitController habitController, Runnable onDataChanged) {
+        this.habitController = habitController;
+        this.onDataChanged = onDataChanged;
+
         setLayout(new BorderLayout());
         setBackground(Theme.BG);
         setBorder(new EmptyBorder(20, 20, 20, 20));
 
-        // DUMMY: baris contoh untuk pratinjau tampilan. Ganti dengan data dari controller.
-        Object[][] rows = {
-            {"Baca Buku", "30 menit", "Academic", "DAILY", "1"},
-            {"Gym Workout", "4 sesi", "Health", "WEEKLY", "4"},
-            {"Minum Air", "8 gelas", "Health", "DAILY", "8"},
-            {"Belajar Java", "1 jam", "Productivity", "DAILY", "1"},
-            {"Meditasi", "10 menit", "Personal", "DAILY", "1"}
-        };
-        JTable table = StyledTable.create(new String[]{"Nama Habit", "Deskripsi", "Kategori", "Tipe", "Target"}, rows, -1);
-        add(StyledTable.card("Kelola Habit", table), BorderLayout.CENTER);
-        // TODO: tombol tambah/edit/hapus + kolom pencarian real-time
+        initUI();
+        loadCategories();
+    }
+
+    private void initUI() {
+        RoundedPanel card = new RoundedPanel(new BorderLayout(0, 12));
+
+        JLabel title = new JLabel("Kelola Habit");
+        title.setFont(Theme.font(Font.BOLD, 16));
+        title.setForeground(Theme.TEXT);
+
+        // Toolbar: pencarian (kiri) + operasi (kanan)
+        txtSearch = new JTextField(18);
+        Theme.styleField(txtSearch);
+        txtSearch.setToolTipText("Cari berdasarkan nama atau kategori");
+        txtSearch.addActionListener(e -> performSearch());
+
+        CustomButton btnSearch = new CustomButton("Cari").compact(80);
+        btnSearch.addActionListener(e -> performSearch());
+        CustomButton btnResetSearch = new CustomButton("Reset", CustomButton.NEUTRAL).compact(80);
+        btnResetSearch.addActionListener(e -> {
+            txtSearch.setText("");
+            loadHabits();
+        });
+
+        JPanel searchRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        searchRow.setOpaque(false);
+        searchRow.add(txtSearch);
+        searchRow.add(btnSearch);
+        searchRow.add(btnResetSearch);
+
+        CustomButton btnAdd = new CustomButton("Tambah Habit Baru").compact(160);
+        btnAdd.addActionListener(e -> showHabitDialog(null));
+        CustomButton btnEdit = new CustomButton("Edit", CustomButton.ACCENT).compact(80);
+        btnEdit.addActionListener(e -> handleEditSelected());
+        CustomButton btnDelete = new CustomButton("Hapus", CustomButton.DANGER).compact(80);
+        btnDelete.addActionListener(e -> handleDeleteSelected());
+
+        JPanel btnRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        btnRow.setOpaque(false);
+        btnRow.add(btnAdd);
+        btnRow.add(btnEdit);
+        btnRow.add(btnDelete);
+
+        JPanel toolbar = new JPanel(new BorderLayout());
+        toolbar.setOpaque(false);
+        toolbar.add(searchRow, BorderLayout.WEST);
+        toolbar.add(btnRow, BorderLayout.EAST);
+
+        JPanel head = new JPanel(new BorderLayout(0, 12));
+        head.setOpaque(false);
+        head.add(title, BorderLayout.NORTH);
+        head.add(toolbar, BorderLayout.CENTER);
+        card.add(head, BorderLayout.NORTH);
+
+        // Tabel
+        String[] columns = {"ID", "Nama Habit", "Kategori", "Tipe", "Target", "Status Progres", "Aktif"};
+        table = StyledTable.create(columns, new Object[0][], 6);
+        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        StyledTable.setWidths(table, 40, 220, 110, 80, 100, 130, 80);
+        StyledTable.centerColumns(table, 0, 3, 4, 5);
+        card.add(StyledTable.scroll(table), BorderLayout.CENTER);
+
+        lblStatus = Theme.statusLabel("Siap.");
+        card.add(lblStatus, BorderLayout.SOUTH);
+
+        add(card, BorderLayout.CENTER);
+    }
+
+    public void loadHabits() {
+        lblStatus.setText("Mengambil data habit...");
+        habitController.loadHabits(false,
+                habits -> SwingUtilities.invokeLater(() -> renderHabitTable(habits)),
+                error -> SwingUtilities.invokeLater(() -> {
+                    lblStatus.setText("Gagal: " + error);
+                    JOptionPane.showMessageDialog(this, error, "Error", JOptionPane.ERROR_MESSAGE);
+                })
+        );
+    }
+
+    private void performSearch() {
+        String keyword = txtSearch.getText().trim();
+        if (keyword.isEmpty()) {
+            loadHabits();
+            return;
+        }
+
+        lblStatus.setText("Mencari data: " + keyword + "...");
+        habitController.searchHabits(keyword,
+                habits -> SwingUtilities.invokeLater(() -> renderHabitTable(habits)),
+                error -> SwingUtilities.invokeLater(() -> lblStatus.setText("Gagal mencari: " + error))
+        );
+    }
+
+    private void renderHabitTable(List<Habit> habits) {
+        loadedHabits.clear();
+        List<Object[]> rows = new ArrayList<>();
+
+        if (habits != null) {
+            loadedHabits.addAll(habits);
+            lblStatus.setText("Total: " + habits.size() + " habit terdaftar.");
+
+            for (Habit h : habits) {
+                String catName = h.getCategory() != null ? h.getCategory().getName() : "-";
+                int pct = (int) Math.round(h.getProgress());
+                rows.add(new Object[]{
+                        h.getIdHabit(),
+                        h.getNamaHabit(),
+                        catName,
+                        h.getHabitType(),
+                        h.getTarget() + (h instanceof DailyHabit ? " / hari" : " / minggu"),
+                        pct + "% (" + h.getCompletedCount() + "/" + h.getTarget() + ")",
+                        h.isActive() ? "Ya" : "Tidak"
+                });
+            }
+        }
+        StyledTable.setRows(table, rows.toArray(new Object[0][]));
+    }
+
+    private void handleEditSelected() {
+        int row = table.getSelectedRow();
+        if (row < 0 || row >= loadedHabits.size()) {
+            JOptionPane.showMessageDialog(this, "Silakan pilih baris habit pada tabel terlebih dahulu.",
+                    "Peringatan", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        showHabitDialog(loadedHabits.get(row));
+    }
+
+    private void handleDeleteSelected() {
+        int row = table.getSelectedRow();
+        if (row < 0 || row >= loadedHabits.size()) {
+            JOptionPane.showMessageDialog(this, "Silakan pilih baris habit pada tabel terlebih dahulu.",
+                    "Peringatan", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        Habit habit = loadedHabits.get(row);
+        int confirm = JOptionPane.showConfirmDialog(this,
+                "Apakah Anda yakin ingin menghapus habit '" + habit.getNamaHabit() + "'?\nRiwayat terkait juga akan dihapus.",
+                "Konfirmasi Hapus", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+
+        if (confirm == JOptionPane.YES_OPTION) {
+            habitController.deleteHabit(habit.getIdHabit(),
+                    () -> SwingUtilities.invokeLater(() -> {
+                        JOptionPane.showMessageDialog(this, "Habit berhasil dihapus.", "Informasi", JOptionPane.INFORMATION_MESSAGE);
+                        loadHabits();
+                        if (onDataChanged != null) onDataChanged.run();
+                    }),
+                    error -> SwingUtilities.invokeLater(() ->
+                            JOptionPane.showMessageDialog(this, error, "Gagal", JOptionPane.ERROR_MESSAGE))
+            );
+        }
+    }
+
+    private void loadCategories() {
+        habitController.loadCategories(
+                cats -> SwingUtilities.invokeLater(() -> {
+                    categories.clear();
+                    categories.addAll(cats);
+                }),
+                error -> System.err.println("Gagal memuat kategori: " + error)
+        );
+    }
+
+    private void showHabitDialog(Habit habitToEdit) {
+        boolean isEdit = habitToEdit != null;
+        java.awt.Window owner = SwingUtilities.getWindowAncestor(this);
+        JDialog dialog = new JDialog(owner instanceof Frame ? (Frame) owner : (JFrame) null,
+                isEdit ? "Edit Habit" : "Tambah Habit Baru", true);
+        dialog.setResizable(false);
+
+        JPanel main = new JPanel(new BorderLayout(0, 18));
+        main.setBackground(java.awt.Color.WHITE);
+        main.setBorder(new EmptyBorder(24, 30, 24, 30));
+
+        JLabel heading = new JLabel(isEdit ? "Edit Habit" : "Tambah Habit Baru");
+        heading.setFont(Theme.font(Font.BOLD, 18));
+        heading.setForeground(Theme.TEXT);
+        main.add(heading, BorderLayout.NORTH);
+
+        JPanel form = new JPanel(new GridBagLayout());
+        form.setOpaque(false);
+        GridBagConstraints g = new GridBagConstraints();
+        g.gridx = 0;
+        g.weightx = 1;
+        g.fill = GridBagConstraints.HORIZONTAL;
+
+        JTextField txtName = new JTextField(isEdit ? habitToEdit.getNamaHabit() : "", 24);
+        Theme.styleField(txtName);
+        JTextField txtDesc = new JTextField(isEdit && habitToEdit.getDeskripsi() != null ? habitToEdit.getDeskripsi() : "", 24);
+        Theme.styleField(txtDesc);
+
+        JComboBox<Category> cmbCategory = new JComboBox<>(categories.toArray(new Category[0]));
+        Theme.styleCombo(cmbCategory);
+        if (isEdit && habitToEdit.getCategory() != null) {
+            for (int i = 0; i < cmbCategory.getItemCount(); i++) {
+                if (cmbCategory.getItemAt(i).getId() == habitToEdit.getCategory().getId()) {
+                    cmbCategory.setSelectedIndex(i);
+                    break;
+                }
+            }
+        }
+
+        JComboBox<String> cmbType = new JComboBox<>(new String[]{"DAILY", "WEEKLY"});
+        Theme.styleCombo(cmbType);
+        if (isEdit) {
+            cmbType.setSelectedItem(habitToEdit.getHabitType());
+            cmbType.setEnabled(false);
+        }
+
+        JSpinner spnTarget = new JSpinner(new SpinnerNumberModel(isEdit ? habitToEdit.getTarget() : 1, 1, 100, 1));
+        Theme.styleSpinner(spnTarget);
+
+        int y = 0;
+        y = addField(form, g, y, "Nama Habit", txtName);
+        y = addField(form, g, y, "Deskripsi", txtDesc);
+        y = addField(form, g, y, "Kategori", cmbCategory);
+        y = addField(form, g, y, "Tipe Habit", cmbType);
+        addField(form, g, y, "Target Frekuensi", spnTarget);
+        main.add(form, BorderLayout.CENTER);
+
+        CustomButton btnCancel = new CustomButton("Batal", CustomButton.NEUTRAL).compact(100);
+        btnCancel.addActionListener(e -> dialog.dispose());
+
+        CustomButton btnSave = new CustomButton(isEdit ? "Simpan" : "Tambah").compact(100);
+        btnSave.addActionListener(e -> {
+            String name = txtName.getText().trim();
+            String desc = txtDesc.getText().trim();
+            Category selectedCat = (Category) cmbCategory.getSelectedItem();
+            int targetVal = (int) spnTarget.getValue();
+
+            if (name.isEmpty()) {
+                JOptionPane.showMessageDialog(dialog, "Nama habit tidak boleh kosong.", "Peringatan", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            if (selectedCat == null) {
+                JOptionPane.showMessageDialog(dialog, "Silakan pilih kategori.", "Peringatan", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+
+            if (isEdit) {
+                habitToEdit.setNamaHabit(name);
+                habitToEdit.setDeskripsi(desc);
+                habitToEdit.setCategory(selectedCat);
+                habitToEdit.setTarget(targetVal);
+
+                habitController.updateHabit(habitToEdit,
+                        () -> SwingUtilities.invokeLater(() -> {
+                            dialog.dispose();
+                            loadHabits();
+                            if (onDataChanged != null) onDataChanged.run();
+                        }),
+                        error -> SwingUtilities.invokeLater(() ->
+                                JOptionPane.showMessageDialog(dialog, error, "Gagal", JOptionPane.ERROR_MESSAGE))
+                );
+            } else {
+                String typeStr = (String) cmbType.getSelectedItem();
+                habitController.createHabit(name, desc, selectedCat.getId(), typeStr, targetVal,
+                        () -> SwingUtilities.invokeLater(() -> {
+                            dialog.dispose();
+                            loadHabits();
+                            if (onDataChanged != null) onDataChanged.run();
+                        }),
+                        error -> SwingUtilities.invokeLater(() ->
+                                JOptionPane.showMessageDialog(dialog, error, "Gagal", JOptionPane.ERROR_MESSAGE))
+                );
+            }
+        });
+
+        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        btnPanel.setOpaque(false);
+        btnPanel.add(btnCancel);
+        btnPanel.add(btnSave);
+        main.add(btnPanel, BorderLayout.SOUTH);
+
+        dialog.setContentPane(main);
+        dialog.getRootPane().setDefaultButton(btnSave);
+        dialog.pack();
+        dialog.setMinimumSize(new Dimension(420, dialog.getHeight()));
+        dialog.setLocationRelativeTo(this);
+        dialog.setVisible(true);
+    }
+
+    /** Tambahkan satu baris form (label di atas field); kembalikan indeks baris berikutnya. */
+    private static int addField(JPanel form, GridBagConstraints g, int y, String label, java.awt.Component field) {
+        g.gridy = y++;
+        g.insets = new Insets(y == 1 ? 0 : 10, 0, 3, 0);
+        form.add(Theme.fieldLabel(label), g);
+        g.gridy = y++;
+        g.insets = new Insets(0, 0, 0, 0);
+        form.add(field, g);
+        return y;
     }
 }

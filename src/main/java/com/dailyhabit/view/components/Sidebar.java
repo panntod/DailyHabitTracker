@@ -31,12 +31,15 @@ import java.util.function.Consumer;
 /**
  * Sidebar gelap: header profil, jam berjalan, grup "Home" (bisa dibuka/tutup),
  * dan menu dengan ikon berwarna. Memanggil onNavigate dengan nama card tujuan.
+ * Seluruh sidebar bisa ditutup/dibuka (animasi geser) lewat {@link #toggle()},
+ * biasanya dipicu tombol hamburger di header.
  */
 public class Sidebar extends GradientPanel {
     private static final Color BLUE = Theme.ACCENT_BLUE;
     private static final Color GREEN = new Color(0x3DCB5F);
     private static final Color ORANGE = new Color(0xFF9500);
     private static final Color VIOLET = new Color(0xB026FF);
+    private static final Color RED = new Color(0xF0455F);
     private static final Color TEXT_IDLE = new Color(0xB9B9BD);
     private static final Color TEXT_DIM = new Color(0x77777C);
     private static final int WIDTH = 230;
@@ -46,38 +49,108 @@ public class Sidebar extends GradientPanel {
     private final JPanel subPanel = new JPanel();
     private boolean homeOpen = true;
 
+    // buka/tutup seluruh sidebar
+    private static final int SLIDE_DELAY_MS = 12;
+    private final JPanel content = new JPanel();   // isi menu, lebar tetap WIDTH
+    private boolean open = true;
+    private int currentWidth = WIDTH;
+    private final Timer slideTimer;
+
     public Sidebar(Consumer<String> onNavigate) {
-        this("Pengguna", onNavigate);
+        this("Pengguna", onNavigate, null);
     }
 
-    public Sidebar(String userName, Consumer<String> onNavigate) {
+    public Sidebar(String userName, Consumer<String> onNavigate, Runnable onLogout) {
         super(Theme.SIDEBAR_DARK_TOP, Theme.SIDEBAR_DARK_BOTTOM);
-        setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
-        setBorder(new EmptyBorder(0, 0, 16, 0));
+        // Panel luar hanya "jendela" yang lebarnya dianimasikan; isi menu ada di
+        // `content` (lebar tetap) dan digeser/di-clip agar tidak terjepit saat menutup.
+        setLayout(null);
         setPreferredSize(new Dimension(WIDTH, 0));
+        content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
+        content.setOpaque(false);
+        content.setBorder(new EmptyBorder(0, 0, 16, 0));
+        super.add(content);
+        slideTimer = new Timer(SLIDE_DELAY_MS, e -> slideStep());
 
-        add(new Profile(userName));
-        add(new ClockRow());
+        content.add(new Profile(userName));
+        content.add(new ClockRow());
 
         // grup Home: klik untuk buka/tutup submenu
         homeRow = new Row(Kind.HOME, "Home", "home", BLUE);
         homeRow.addActionListener(e -> toggleHome());
-        add(homeRow);
+        content.add(homeRow);
 
         subPanel.setLayout(new BoxLayout(subPanel, BoxLayout.Y_AXIS));
         subPanel.setOpaque(false);
         subPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
         addRow(subPanel, onNavigate, new Row(Kind.SUB, "Dashboard", null, null), "dashboard");
         addRow(subPanel, onNavigate, new Row(Kind.SUB, "Statistik", null, null), "stats");
-        add(subPanel);
-        add(Box.createVerticalStrut(6));
+        content.add(subPanel);
+        content.add(Box.createVerticalStrut(6));
 
-        addRow(this, onNavigate, new Row(Kind.ITEM, "Habit Hari Ini", "daily", GREEN), "daily");
-        addRow(this, onNavigate, new Row(Kind.ITEM, "Kelola Habit", "manage", ORANGE), "manage");
-        addRow(this, onNavigate, new Row(Kind.ITEM, "Riwayat", "history", VIOLET), "history");
-        add(Box.createVerticalGlue());
+        addRow(content, onNavigate, new Row(Kind.ITEM, "Habit Hari Ini", "daily", GREEN), "daily");
+        addRow(content, onNavigate, new Row(Kind.ITEM, "Kelola Habit", "manage", ORANGE), "manage");
+        addRow(content, onNavigate, new Row(Kind.ITEM, "Riwayat", "history", VIOLET), "history");
+        content.add(Box.createVerticalGlue());
+
+        // Logout di dasar sidebar (bukan halaman, jadi tidak ikut ditandai aktif)
+        if (onLogout != null) {
+            Row logout = new Row(Kind.ITEM, "Logout", "logout", RED);
+            logout.addActionListener(e -> onLogout.run());
+            content.add(logout);
+        }
 
         select("dashboard");
+    }
+
+    // ================= buka / tutup sidebar =================
+
+    /** Buka jika sedang tertutup, tutup jika sedang terbuka. */
+    public void toggle() {
+        setOpen(!open);
+    }
+
+    public boolean isOpen() {
+        return open;
+    }
+
+    public void setOpen(boolean value) {
+        open = value;
+        if (open) {
+            content.setVisible(true);   // tampilkan lagi sebelum animasi membuka
+        }
+        if (!slideTimer.isRunning()) {
+            slideTimer.start();
+        }
+    }
+
+    private void slideStep() {
+        int target = open ? WIDTH : 0;
+        int diff = target - currentWidth;
+        int step = Math.max(8, (int) Math.ceil(Math.abs(diff) * 0.25));   // easing-out
+        currentWidth += Integer.signum(diff) * Math.min(Math.abs(diff), step);
+
+        setPreferredSize(new Dimension(currentWidth, 0));
+        revalidate();
+        repaint();
+
+        if (currentWidth == target) {
+            slideTimer.stop();
+            if (!open) {
+                content.setVisible(false);   // saat tertutup, menu tidak ikut fokus keyboard
+            }
+        }
+    }
+
+    @Override
+    public void doLayout() {
+        // isi menu selalu selebar WIDTH; saat menyempit ia bergeser ke kiri (ter-clip)
+        content.setBounds(Math.min(0, getWidth() - WIDTH), 0, WIDTH, getHeight());
+    }
+
+    /** Tandai menu aktif dari luar (mis. saat navigasi lewat kode). */
+    public void setActiveKey(String key) {
+        select(key);
     }
 
     private void addRow(JComponent parent, Consumer<String> onNavigate, Row row, String key) {
@@ -100,8 +173,8 @@ public class Sidebar extends GradientPanel {
         homeOpen = !homeOpen;
         subPanel.setVisible(homeOpen);
         homeRow.setExpanded(homeOpen);
-        revalidate();
-        repaint();
+        content.revalidate();
+        content.repaint();
     }
 
     // ================= header profil =================
@@ -147,14 +220,11 @@ public class Sidebar extends GradientPanel {
             g2.fillOval(cx - 16, cy + 3, 32, 32);
             g2.setClip(null);
 
-            // nama + panah
+            // nama
             g2.setColor(Color.WHITE);
             g2.setFont(Theme.font(Font.BOLD, 16));
             FontMetrics fm = g2.getFontMetrics();
             g2.drawString(name, ax + d + 16, cy + fm.getAscent() / 2 - 1);
-            g2.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g2.setColor(new Color(0xCFCFD2));
-            g2.drawPolyline(new int[]{w - 26, w - 21, w - 26}, new int[]{cy - 5, cy, cy + 5}, 3);
             g2.dispose();
         }
     }
@@ -301,6 +371,10 @@ public class Sidebar extends GradientPanel {
                     g.fillOval(x, yy - 1, 3, 3);
                     g.drawLine(x + 6, yy, x + s, yy);
                 }
+            }
+            case "logout" -> {
+                g.drawArc(x + 1, y + 1, s - 2, s - 2, 120, 300);
+                g.drawLine(x + s / 2, y, x + s / 2, y + s / 2 - 1);
             }
             case "history" -> {
                 g.drawOval(x, y, s, s);

@@ -1,5 +1,6 @@
 package com.dailyhabit.view.components;
 
+import com.dailyhabit.model.DailyHabit;
 import com.dailyhabit.model.Habit;
 
 import javax.swing.JComponent;
@@ -15,13 +16,13 @@ import java.awt.Font;
 import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.GridLayout;
+import java.awt.GridBagLayout;
+import java.util.function.Consumer;
 
-/** Kartu satu habit: nama, kategori, progress bar, dan tombol Selesaikan/Undo. */
+/** Kartu satu habit: nama, kategori, progress bar, dan tombol Selesaikan / Batal Selesai. */
 public class HabitCard extends RoundedPanel {
-    private final CustomButton actionButton;
 
-    public HabitCard(Habit habit, Runnable onToggle) {
+    public HabitCard(Habit habit, Consumer<Habit> onToggle) {
         super(new BorderLayout(16, 6));
         setBorder(new EmptyBorder(14, 20, 18, 20));
 
@@ -30,17 +31,23 @@ public class HabitCard extends RoundedPanel {
         title.setForeground(Theme.TEXT);
 
         String cat = habit.getCategory() != null ? habit.getCategory().getName() : "-";
-        JLabel sub = new JLabel(cat + "  |  " + habit.getDeskripsi());
+        boolean daily = habit instanceof DailyHabit;
+        String meta = cat + "  |  Target: " + habit.getTarget() + "x " + (daily ? "per hari" : "per minggu");
+        if (habit.getDeskripsi() != null && !habit.getDeskripsi().trim().isEmpty()) {
+            meta += "  |  " + habit.getDeskripsi().trim();
+        }
+        JLabel sub = new JLabel(meta);
         sub.setFont(Theme.font(Font.PLAIN, 12));
         sub.setForeground(Theme.MUTED);
 
-        JPanel top = new JPanel(new GridLayout(2, 1, 0, 2));
+        JPanel top = new JPanel(new java.awt.GridLayout(2, 1, 0, 2));
         top.setOpaque(false);
         top.add(title);
         top.add(sub);
 
+        int progress = (int) Math.round(habit.getProgress());   // polimorfis: bergantung pada Daily/Weekly
         JProgressBar bar = new JProgressBar(0, 100);
-        bar.setValue((int) habit.getProgress());   // polimorfis: bergantung pada Daily/Weekly
+        bar.setValue(Math.min(100, progress));
         bar.setPreferredSize(new Dimension(0, 20));
         bar.setUI(new BasicProgressBarUI() {
             @Override
@@ -59,7 +66,7 @@ public class HabitCard extends RoundedPanel {
         });
         bar.setBorderPainted(false);   // setelah setUI, agar tidak ditimpa border bawaan
         bar.setOpaque(false);
-        JLabel pct = new JLabel((int) habit.getProgress() + "%");
+        JLabel pct = new JLabel(progress + "% (" + habit.getCompletedCount() + "/" + habit.getTarget() + ")");
         pct.setFont(Theme.font(Font.BOLD, 12));
         pct.setForeground(Theme.TEXT);
 
@@ -73,12 +80,14 @@ public class HabitCard extends RoundedPanel {
         center.add(top, BorderLayout.NORTH);
         center.add(progressRow, BorderLayout.SOUTH);
 
-        actionButton = new CustomButton(habit.isCompletedToday() ? "Selesai (Undo)" : "Selesaikan");
-        actionButton.addActionListener(e -> onToggle.run());
+        CustomButton action = habit.isCompletedToday()
+                ? new CustomButton("Batal Selesai", CustomButton.NEUTRAL)
+                : new CustomButton("Selesaikan");
+        action.addActionListener(e -> { if (onToggle != null) onToggle.accept(habit); });
 
-        JPanel buttonWrap = new JPanel(new java.awt.GridBagLayout());   // agar tombol tidak melar vertikal
+        JPanel buttonWrap = new JPanel(new GridBagLayout());   // agar tombol tidak melar vertikal
         buttonWrap.setOpaque(false);
-        buttonWrap.add(actionButton);
+        buttonWrap.add(action);
 
         add(center, BorderLayout.CENTER);
         add(buttonWrap, BorderLayout.EAST);

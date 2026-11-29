@@ -1,93 +1,161 @@
 package com.dailyhabit.controller;
 
 import com.dailyhabit.model.Habit;
-import com.dailyhabit.model.HabitLog;
-import com.dailyhabit.repository.HabitLogRepository;
-import com.dailyhabit.util.DateUtils;
-import com.dailyhabit.util.StreakCalculator;
+import com.dailyhabit.model.User;
+import com.dailyhabit.service.HabitService;
+import com.dailyhabit.service.ProgressService;
+import com.dailyhabit.service.StatisticsService;
 
-import java.time.LocalDate;
+import javax.swing.*;
 import java.util.List;
+import java.util.function.Consumer;
 
-/**
- * Angka-angka untuk Dashboard (progres hari ini), Statistik, dan Riwayat.
- * Dipakai oleh DashboardFrame, StatisticsPanel, dan HistoryPanel.
- */
 public class ProgressController {
-    private final HabitController habitController;
-    private final HabitLogRepository logs = new HabitLogRepository();
-    private final int userId;
+    private final HabitService habitService;
+    private final ProgressService progressService;
+    private final StatisticsService statisticsService;
 
-    public ProgressController(int userId) {
-        this.userId = userId;
-        this.habitController = new HabitController(userId);
+    public ProgressController() {
+        this.habitService = new HabitService();
+        this.progressService = new ProgressService();
+        this.statisticsService = new StatisticsService();
     }
 
-    // ---- Dashboard: progres habit hari ini ----
-
-    public List<Habit> habitsToday() {
-        return habitController.todayHabits();
+    public ProgressController(HabitService habitService, ProgressService progressService, StatisticsService statisticsService) {
+        this.habitService = habitService;
+        this.progressService = progressService;
+        this.statisticsService = statisticsService;
     }
 
-    public int totalActive() {
-        return habitsToday().size();
+    public void loadDashboardData(Consumer<DashboardData> onSuccess, Consumer<String> onError) {
+        User user = LoginController.getCurrentUser();
+        if (user == null) {
+            onError.accept("Pengguna belum login.");
+            return;
+        }
+
+        SwingWorker<DashboardData, Void> worker = new SwingWorker<>() {
+            @Override
+            protected DashboardData doInBackground() throws Exception {
+                List<Habit> habits = habitService.getHabitsByUser(user.getId(), true);
+                ProgressService.DailySummary summary = progressService.calculateDailySummary(user.getId(), habits);
+                StatisticsService.StreakInfo streak = statisticsService.calculateStreaks(user.getId());
+                return new DashboardData(habits, summary, streak);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    onSuccess.accept(get());
+                } catch (Exception e) {
+                    Throwable cause = e.getCause() != null ? e.getCause() : e;
+                    onError.accept(cause.getMessage());
+                }
+            }
+        };
+        worker.execute();
     }
 
-    /** Jumlah habit yang progresnya sudah 100%. */
-    public long completedToday() {
-        return habitsToday().stream().filter(h -> h.getProgress() >= 100.0).count();
+    public void loadStatisticsData(Consumer<StatisticsData> onSuccess, Consumer<String> onError) {
+        User user = LoginController.getCurrentUser();
+        if (user == null) {
+            onError.accept("Pengguna belum login.");
+            return;
+        }
+
+        SwingWorker<StatisticsData, Void> worker = new SwingWorker<>() {
+            @Override
+            protected StatisticsData doInBackground() throws Exception {
+                int total = statisticsService.getTotalCompletions(user.getId());
+                int weekly = statisticsService.getWeeklyCompletions(user.getId());
+                int monthly = statisticsService.getMonthlyCompletions(user.getId());
+                String consistent = statisticsService.getMostConsistentHabitName(user.getId());
+                StatisticsService.StreakInfo streak = statisticsService.calculateStreaks(user.getId());
+
+                List<Habit> habits = habitService.getHabitsByUser(user.getId(), true);
+                ProgressService.DailySummary summary = progressService.calculateDailySummary(user.getId(), habits);
+
+                return new StatisticsData(total, weekly, monthly, consistent, streak, summary);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    onSuccess.accept(get());
+                } catch (Exception e) {
+                    Throwable cause = e.getCause() != null ? e.getCause() : e;
+                    onError.accept(cause.getMessage());
+                }
+            }
+        };
+        worker.execute();
     }
 
-    public long remainingToday() {
-        List<Habit> habits = habitsToday();
-        return habits.size() - habits.stream().filter(h -> h.getProgress() >= 100.0).count();
+    public static class DashboardData {
+        private final List<Habit> habits;
+        private final ProgressService.DailySummary summary;
+        private final StatisticsService.StreakInfo streak;
+
+        public DashboardData(List<Habit> habits, ProgressService.DailySummary summary, StatisticsService.StreakInfo streak) {
+            this.habits = habits;
+            this.summary = summary;
+            this.streak = streak;
+        }
+
+        public List<Habit> getHabits() {
+            return habits;
+        }
+
+        public ProgressService.DailySummary getSummary() {
+            return summary;
+        }
+
+        public StatisticsService.StreakInfo getStreak() {
+            return streak;
+        }
     }
 
-    /**
-     * Rata-rata progres semua habit. Tiap habit menghitung progresnya sendiri
-     * (DailyHabit dan WeeklyHabit berbeda), kita cukup memanggil getProgress().
-     */
-    public double overallProgress() {
-        List<Habit> habits = habitsToday();
-        if (habits.isEmpty()) return 0.0;
-        double sum = 0;
-        for (Habit h : habits) sum += h.getProgress();
-        return sum / habits.size();
-    }
+    public static class StatisticsData {
+        private final int totalCompletions;
+        private final int weeklyCompletions;
+        private final int monthlyCompletions;
+        private final String mostConsistentHabit;
+        private final StatisticsService.StreakInfo streakInfo;
+        private final ProgressService.DailySummary dailySummary;
 
-    // ---- Statistik ----
+        public StatisticsData(int totalCompletions, int weeklyCompletions, int monthlyCompletions,
+                              String mostConsistentHabit, StatisticsService.StreakInfo streakInfo,
+                              ProgressService.DailySummary dailySummary) {
+            this.totalCompletions = totalCompletions;
+            this.weeklyCompletions = weeklyCompletions;
+            this.monthlyCompletions = monthlyCompletions;
+            this.mostConsistentHabit = mostConsistentHabit;
+            this.streakInfo = streakInfo;
+            this.dailySummary = dailySummary;
+        }
 
-    public int totalCompletions() {
-        return logs.countBetween(userId, LocalDate.of(2000, 1, 1), LocalDate.now());
-    }
+        public int getTotalCompletions() {
+            return totalCompletions;
+        }
 
-    public int thisWeek() {
-        LocalDate today = LocalDate.now();
-        return logs.countBetween(userId, DateUtils.startOfWeek(today), DateUtils.endOfWeek(today));
-    }
+        public int getWeeklyCompletions() {
+            return weeklyCompletions;
+        }
 
-    public int thisMonth() {
-        LocalDate today = LocalDate.now();
-        return logs.countBetween(userId, DateUtils.startOfMonth(today), DateUtils.endOfMonth(today));
-    }
+        public int getMonthlyCompletions() {
+            return monthlyCompletions;
+        }
 
-    public int currentStreak() {
-        return StreakCalculator.currentStreak(logs.findDistinctCompletionDates(userId), LocalDate.now());
-    }
+        public String getMostConsistentHabit() {
+            return mostConsistentHabit;
+        }
 
-    public int longestStreak() {
-        return StreakCalculator.longestStreak(logs.findDistinctCompletionDates(userId));
-    }
+        public StatisticsService.StreakInfo getStreakInfo() {
+            return streakInfo;
+        }
 
-    public String mostConsistentHabit() {
-        // TODO: habit dengan jumlah log terbanyak (GROUP BY habit_id)
-        throw new UnsupportedOperationException("TODO");
-    }
-
-    // ---- Riwayat ----
-
-    /** categoryId, start, dan end boleh null (artinya tanpa filter). */
-    public List<HabitLog> history(Integer categoryId, LocalDate start, LocalDate end) {
-        return logs.findHistory(userId, categoryId, start, end);
+        public ProgressService.DailySummary getDailySummary() {
+            return dailySummary;
+        }
     }
 }

@@ -1,39 +1,55 @@
--- Jalankan: psql -d daily_habit_tracker -f database/schema.sql
+-- Daily Habit Tracker Database Schema
+-- Database: daily_habit_tracker
 
-CREATE TABLE IF NOT EXISTS users (
-    id            SERIAL PRIMARY KEY,
-    name          VARCHAR(100) NOT NULL,
-    username      VARCHAR(50)  NOT NULL UNIQUE,
-    password_hash VARCHAR(100) NOT NULL,
-    created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
+
+-- 1. Users Table
+CREATE TABLE users (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    username VARCHAR(50) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE IF NOT EXISTS categories (
-    id   SERIAL PRIMARY KEY,
+-- 2. Categories Table
+CREATE TABLE categories (
+    id SERIAL PRIMARY KEY,
     name VARCHAR(50) NOT NULL UNIQUE
 );
 
-CREATE TABLE IF NOT EXISTS habits (
-    id          SERIAL PRIMARY KEY,
-    user_id     INT          NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    category_id INT          NOT NULL REFERENCES categories(id),
-    name        VARCHAR(100) NOT NULL,
-    description VARCHAR(255),
-    habit_type  VARCHAR(10)  NOT NULL CHECK (habit_type IN ('DAILY', 'WEEKLY')),
-    target      INT          NOT NULL CHECK (target > 0),
-    is_active   BOOLEAN      NOT NULL DEFAULT TRUE,
-    created_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
+-- 3. Habits Table
+CREATE TABLE habits (
+    id SERIAL PRIMARY KEY,
+    user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    category_id INT NOT NULL REFERENCES categories(id) ON DELETE RESTRICT,
+    name VARCHAR(150) NOT NULL,
+    description TEXT,
+    habit_type VARCHAR(20) NOT NULL CHECK (habit_type IN ('DAILY', 'WEEKLY')),
+    target INT NOT NULL DEFAULT 1 CHECK (target > 0),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE
 );
 
-CREATE TABLE IF NOT EXISTS habit_logs (
-    id              SERIAL PRIMARY KEY,
-    habit_id        INT         NOT NULL REFERENCES habits(id) ON DELETE CASCADE,
-    completion_date DATE        NOT NULL,
-    status          VARCHAR(20) NOT NULL DEFAULT 'COMPLETED',
-    created_at      TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE (habit_id, completion_date)
+-- 4. Habit Logs Table
+CREATE TABLE habit_logs (
+    id SERIAL PRIMARY KEY,
+    habit_id INT NOT NULL REFERENCES habits(id) ON DELETE CASCADE,
+    completion_date DATE NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'COMPLETED',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_habit_date UNIQUE (habit_id, completion_date)
 );
 
-INSERT INTO categories (name) VALUES
-    ('Academic'), ('Health'), ('Personal'), ('Productivity')
+-- Indexes for performance
+CREATE INDEX idx_habits_user_id ON habits(user_id);
+CREATE INDEX idx_habits_category_id ON habits(category_id);
+CREATE INDEX idx_habit_logs_habit_id ON habit_logs(habit_id);
+CREATE INDEX idx_habit_logs_date ON habit_logs(completion_date);
+
+-- Insert Default Categories
+INSERT INTO categories (name) VALUES 
+('Academic'),
+('Health'),
+('Personal'),
+('Productivity')
 ON CONFLICT (name) DO NOTHING;
