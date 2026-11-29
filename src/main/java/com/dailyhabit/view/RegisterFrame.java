@@ -1,5 +1,6 @@
 package com.dailyhabit.view;
 
+import com.dailyhabit.controller.AuthController;
 import com.dailyhabit.view.components.CustomButton;
 import com.dailyhabit.view.components.GradientPanel;
 import com.dailyhabit.view.components.RoundedPanel;
@@ -11,6 +12,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JTextField;
+import javax.swing.SwingWorker;
 import javax.swing.border.EmptyBorder;
 import java.awt.Color;
 import java.awt.Font;
@@ -23,6 +25,8 @@ public class RegisterFrame extends JFrame {
     private final JTextField txtName = new JTextField(20);
     private final JTextField txtUsername = new JTextField(20);
     private final JPasswordField txtPassword = new JPasswordField(20);
+    private final AuthController auth = new AuthController();
+    private CustomButton btnRegister;
 
     public RegisterFrame() {
         setTitle("Daily Habit Tracker - Registrasi");
@@ -62,7 +66,7 @@ public class RegisterFrame extends JFrame {
         g.gridy = 6; g.insets = new Insets(10, 0, 3, 0); card.add(fieldLabel("Password"), g);
         g.gridy = 7; g.insets = new Insets(3, 0, 3, 0); card.add(txtPassword, g);
 
-        CustomButton btnRegister = new CustomButton("Daftar");
+        btnRegister = new CustomButton("Daftar");
         CustomButton btnBack = new CustomButton("Kembali", Theme.PURPLE, new Color(0x9B5BE8));
         JPanel buttons = new JPanel(new GridLayout(1, 2, 12, 0));
         buttons.setOpaque(false);
@@ -70,8 +74,8 @@ public class RegisterFrame extends JFrame {
         buttons.add(btnBack);
         g.gridy = 8; g.insets = new Insets(22, 0, 0, 0); card.add(buttons, g);
 
-        // TODO: panggil LoginController.register(...)
-        btnRegister.addActionListener(e -> JOptionPane.showMessageDialog(this, "TODO: registrasi"));
+        btnRegister.addActionListener(e -> doRegister());
+        getRootPane().setDefaultButton(btnRegister);
         btnBack.addActionListener(e -> {
             new LoginFrame().setVisible(true);
             dispose();
@@ -79,6 +83,37 @@ public class RegisterFrame extends JFrame {
 
         background.add(card);
         add(background);
+    }
+
+    private void doRegister() {
+        final String name = txtName.getText();
+        final String username = txtUsername.getText();
+        final String password = new String(txtPassword.getPassword());
+        btnRegister.setEnabled(false);
+
+        new SwingWorker<Void, Void>() {
+            @Override protected Void doInBackground() {
+                auth.register(name, username, password);
+                return null;
+            }
+            @Override protected void done() {
+                btnRegister.setEnabled(true);
+                try {
+                    get();
+                    JOptionPane.showMessageDialog(RegisterFrame.this,
+                            "Registrasi berhasil. Silakan login.", "Berhasil",
+                            JOptionPane.INFORMATION_MESSAGE);
+                    new LoginFrame().setVisible(true);
+                    dispose();
+                } catch (Exception ex) {
+                    Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+                    boolean userError = cause instanceof IllegalArgumentException;
+                    JOptionPane.showMessageDialog(RegisterFrame.this, cause.getMessage(),
+                            userError ? "Registrasi gagal" : "Kesalahan sistem",
+                            userError ? JOptionPane.WARNING_MESSAGE : JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        }.execute();
     }
 
     private static JLabel fieldLabel(String text) {
