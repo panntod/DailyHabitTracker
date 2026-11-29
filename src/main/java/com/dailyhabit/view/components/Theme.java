@@ -1,0 +1,59 @@
+package com.dailyhabit.view.components;
+
+import javax.swing.BorderFactory;
+import javax.swing.JTextField;
+import javax.swing.border.LineBorder;
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+
+/** Palet warna, font, dan helper gaya untuk seluruh tampilan (hanya urusan visual). */
+public final class Theme {
+    private Theme() {}
+
+    public static final Color BG = new Color(0xF2F4FA);
+    public static final Color TEXT = new Color(0x3F4452);
+    public static final Color MUTED = new Color(0x8A90A2);
+    public static final Color LINE = new Color(0xE8EAF2);
+
+    public static final Color SIDEBAR_TOP = new Color(0x21B5E6);
+    public static final Color SIDEBAR_BOTTOM = new Color(0x00063F);
+
+    public static final Color SIDEBAR_DARK_TOP = new Color(0x202022);
+    public static final Color SIDEBAR_DARK_BOTTOM = new Color(0x141416);
+    public static final Color ACCENT_BLUE = new Color(0x0F7BFF);
+
+    public static final Color PRIMARY = new Color(0x6F7BF7);
+    public static final Color PURPLE = new Color(0xB466F2);
+    public static final Color YELLOW = new Color(0xE6C530);
+
+    /** Pasangan warna gradasi kartu: biru-ungu, ungu, kuning, biru langit. */
+    public static final Color[][] CARD_SCHEMES = {
+        {new Color(0x7B7FF5), new Color(0x9195F7)},
+        {new Color(0xB86CF3), new Color(0x9E58EA)},
+        {new Color(0xEBCB3C), new Color(0xDDBE30)},
+        {new Color(0x27B6E0), new Color(0x1795CB)}
+    };
+
+    public static Font font(int style, float size) {
+        return new Font("Segoe UI", style, 12).deriveFont(size);
+    }
+
+    /** Graphics2D dengan antialiasing. Caller wajib dispose(). */
+    public static Graphics2D aa(Graphics g) {
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        return g2;
+    }
+
+    public static void styleField(JTextField f) {
+        f.setFont(font(Font.PLAIN, 13));
+        f.setForeground(TEXT);
+        f.setBorder(BorderFactory.createCompoundBorder(
+                new LineBorder(new Color(0xD5D9E6), 1, true),
+                BorderFactory.createEmptyBorder(8, 10, 8, 10)));
+    }
+}
