@@ -35,6 +35,7 @@ public final class Theme {
     public static final Color PURPLE = new Color(0x8B5CF6);
     public static final Color YELLOW = new Color(0xE6C530);
     public static final Color ERROR = new Color(0xDC4565);
+    public static final Color FIELD_LINE = new Color(0xD5D9E6);
 
     /** Pasangan warna gradasi kartu: biru-ungu, ungu, kuning, biru langit. */
     public static final Color[][] CARD_SCHEMES = {
@@ -95,23 +96,23 @@ public final class Theme {
         return l;
     }
 
+    /** Combo-box satu kotak (lihat StyledComboBoxUI). Dipakai semua dropdown di aplikasi. */
     public static void styleCombo(JComboBox<?> c) {
         c.setFont(font(Font.PLAIN, 13));
         c.setForeground(TEXT);
-        c.setBackground(Color.WHITE);
-        c.setBorder(BorderFactory.createCompoundBorder(
-                new LineBorder(new Color(0xD5D9E6), 1, true),
-                BorderFactory.createEmptyBorder(3, 4, 3, 2)));
+        StyledComboBoxUI.install(c);
     }
 
     public static void styleSpinner(JSpinner s) {
         s.setFont(font(Font.PLAIN, 13));
-        s.setBorder(new LineBorder(new Color(0xD5D9E6), 1, true));
+        s.setBorder(new LineBorder(FIELD_LINE, 1, true));
+        s.setPreferredSize(new java.awt.Dimension(s.getPreferredSize().width, 38));
         if (s.getEditor() instanceof JSpinner.DefaultEditor) {
             JTextField tf = ((JSpinner.DefaultEditor) s.getEditor()).getTextField();
             tf.setFont(font(Font.PLAIN, 13));
             tf.setForeground(TEXT);
             tf.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
+            tf.setHorizontalAlignment(JTextField.LEFT);
         }
     }
 }

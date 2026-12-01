@@ -5,6 +5,7 @@ import com.dailyhabit.model.Category;
 import com.dailyhabit.model.HabitLog;
 import com.dailyhabit.util.DateUtils;
 import com.dailyhabit.view.components.CustomButton;
+import com.dailyhabit.view.components.DatePicker;
 import com.dailyhabit.view.components.RoundedPanel;
 import com.dailyhabit.view.components.StyledTable;
 import com.dailyhabit.view.components.Theme;
@@ -15,7 +16,6 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTable;
-import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 import java.awt.BorderLayout;
@@ -30,8 +30,8 @@ public class HistoryPanel extends JPanel {
     private final HabitController habitController;
     private JTable table;
     private JComboBox<CategoryWrapper> cmbCategory;
-    private JTextField txtStartDate;
-    private JTextField txtEndDate;
+    private DatePicker dpStart;
+    private DatePicker dpEnd;
     private JLabel lblStatus;
 
     public HistoryPanel(HabitController habitController) {
@@ -52,42 +52,42 @@ public class HistoryPanel extends JPanel {
         title.setFont(Theme.font(Font.BOLD, 16));
         title.setForeground(Theme.TEXT);
 
-        // Filter: kategori + rentang tanggal
+        // Filter: kategori (dropdown) + rentang tanggal (kalender popup)
         cmbCategory = new JComboBox<>();
         Theme.styleCombo(cmbCategory);
-        cmbCategory.setPreferredSize(new Dimension(160, 36));
+        cmbCategory.setPreferredSize(new Dimension(220, 38));
 
-        txtStartDate = new JTextField(10);
-        Theme.styleField(txtStartDate);
-        txtStartDate.setToolTipText("Format: YYYY-MM-DD, kosongkan untuk tanpa batas");
-        txtEndDate = new JTextField(10);
-        Theme.styleField(txtEndDate);
-        txtEndDate.setToolTipText("Format: YYYY-MM-DD, kosongkan untuk tanpa batas");
+        dpStart = new DatePicker();
+        dpEnd = new DatePicker();
 
         CustomButton btnFilter = new CustomButton("Filter").compact(90);
         btnFilter.addActionListener(e -> applyFilter());
         CustomButton btnReset = new CustomButton("Reset", CustomButton.NEUTRAL).compact(90);
         btnReset.addActionListener(e -> resetFilter());
-        txtStartDate.addActionListener(e -> applyFilter());
-        txtEndDate.addActionListener(e -> applyFilter());
 
-        JPanel filters = new JPanel(new FlowLayout(FlowLayout.LEFT, 14, 0));
-        filters.setOpaque(false);
-        filters.add(labeled("Kategori", cmbCategory));
-        filters.add(labeled("Tanggal Mulai (YYYY-MM-DD)", txtStartDate));
-        filters.add(labeled("Sampai", txtEndDate));
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         buttons.setOpaque(false);
         buttons.add(btnFilter);
         buttons.add(btnReset);
-        JPanel buttonsWrap = new JPanel(new BorderLayout());
-        buttonsWrap.setOpaque(false);
-        buttonsWrap.add(buttons, BorderLayout.SOUTH);
-        filters.add(buttonsWrap);
+
+        JPanel titleRow = new JPanel(new BorderLayout());
+        titleRow.setOpaque(false);
+        titleRow.add(title, BorderLayout.WEST);
+        titleRow.add(buttons, BorderLayout.EAST);
+
+        JPanel filters = new JPanel();
+        filters.setLayout(new BoxLayout(filters, BoxLayout.X_AXIS));
+        filters.setOpaque(false);
+        filters.add(labeled("Kategori", cmbCategory));
+        filters.add(javax.swing.Box.createHorizontalStrut(16));
+        filters.add(labeled("Tanggal Mulai", dpStart));
+        filters.add(javax.swing.Box.createHorizontalStrut(16));
+        filters.add(labeled("Tanggal Sampai", dpEnd));
+        filters.add(javax.swing.Box.createHorizontalGlue());
 
         JPanel head = new JPanel(new BorderLayout(0, 12));
         head.setOpaque(false);
-        head.add(title, BorderLayout.NORTH);
+        head.add(titleRow, BorderLayout.NORTH);
         head.add(filters, BorderLayout.CENTER);
         card.add(head, BorderLayout.NORTH);
 
@@ -114,6 +114,9 @@ public class HistoryPanel extends JPanel {
         p.add(l);
         p.add(javax.swing.Box.createVerticalStrut(4));
         p.add(field);
+        // Kunci lebar kolom sesuai isinya agar sisa lebar jendela tidak dibagi ke tiap kolom
+        // (kalau tidak, jarak antar kolom filter jadi tidak sama).
+        p.setMaximumSize(p.getPreferredSize());
         return p;
     }
 
@@ -122,8 +125,12 @@ public class HistoryPanel extends JPanel {
     }
 
     private void applyFilter() {
-        LocalDate start = parseDate(txtStartDate.getText().trim());
-        LocalDate end = parseDate(txtEndDate.getText().trim());
+        LocalDate start = dpStart.getDate();
+        LocalDate end = dpEnd.getDate();
+        if (start != null && end != null && start.isAfter(end)) {
+            lblStatus.setText("Tanggal mulai tidak boleh setelah tanggal sampai.");
+            return;
+        }
 
         CategoryWrapper selectedCat = (CategoryWrapper) cmbCategory.getSelectedItem();
         Integer catId = (selectedCat != null && selectedCat.category != null) ? selectedCat.category.getId() : null;
@@ -139,8 +146,8 @@ public class HistoryPanel extends JPanel {
     }
 
     private void resetFilter() {
-        txtStartDate.setText("");
-        txtEndDate.setText("");
+        dpStart.clear();
+        dpEnd.clear();
         if (cmbCategory.getItemCount() > 0) {
             cmbCategory.setSelectedIndex(0);
         }
@@ -183,15 +190,6 @@ public class HistoryPanel extends JPanel {
                 }),
                 error -> System.err.println("Gagal memuat kategori history: " + error)
         );
-    }
-
-    private LocalDate parseDate(String text) {
-        if (text == null || text.trim().isEmpty()) return null;
-        try {
-            return LocalDate.parse(text.trim());
-        } catch (Exception e) {
-            return null;
-        }
     }
 
     private static class CategoryWrapper {

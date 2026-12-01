@@ -4,6 +4,7 @@ import com.dailyhabit.controller.HabitController;
 import com.dailyhabit.model.Category;
 import com.dailyhabit.model.DailyHabit;
 import com.dailyhabit.model.Habit;
+import com.dailyhabit.model.WeeklyHabit;
 import com.dailyhabit.view.components.CustomButton;
 import com.dailyhabit.view.components.RoundedPanel;
 import com.dailyhabit.view.components.StyledTable;
@@ -260,7 +261,6 @@ public class ManageHabitPanel extends JPanel {
         Theme.styleCombo(cmbType);
         if (isEdit) {
             cmbType.setSelectedItem(habitToEdit.getHabitType());
-            cmbType.setEnabled(false);
         }
 
         JSpinner spnTarget = new JSpinner(new SpinnerNumberModel(isEdit ? habitToEdit.getTarget() : 1, 1, 100, 1));
@@ -294,12 +294,25 @@ public class ManageHabitPanel extends JPanel {
             }
 
             if (isEdit) {
-                habitToEdit.setNamaHabit(name);
-                habitToEdit.setDeskripsi(desc);
-                habitToEdit.setCategory(selectedCat);
-                habitToEdit.setTarget(targetVal);
+                String newType = (String) cmbType.getSelectedItem();
+                // DailyHabit & WeeklyHabit adalah class berbeda, jadi bila tipe diganti
+                // objeknya dibuat ulang dengan tipe baru (id, pemilik, tanggal dibuat, status tetap).
+                Habit updated;
+                if (newType.equalsIgnoreCase(habitToEdit.getHabitType())) {
+                    updated = habitToEdit;
+                } else if ("WEEKLY".equalsIgnoreCase(newType)) {
+                    updated = new WeeklyHabit(habitToEdit.getIdHabit(), habitToEdit.getUserId(), name, desc,
+                            selectedCat, targetVal, habitToEdit.getCreatedAt(), habitToEdit.isActive());
+                } else {
+                    updated = new DailyHabit(habitToEdit.getIdHabit(), habitToEdit.getUserId(), name, desc,
+                            selectedCat, targetVal, habitToEdit.getCreatedAt(), habitToEdit.isActive());
+                }
+                updated.setNamaHabit(name);
+                updated.setDeskripsi(desc);
+                updated.setCategory(selectedCat);
+                updated.setTarget(targetVal);
 
-                habitController.updateHabit(habitToEdit,
+                habitController.updateHabit(updated,
                         () -> SwingUtilities.invokeLater(() -> {
                             dialog.dispose();
                             loadHabits();
