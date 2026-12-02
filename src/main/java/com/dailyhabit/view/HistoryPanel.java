@@ -59,6 +59,8 @@ public class HistoryPanel extends JPanel {
 
         dpStart = new DatePicker();
         dpEnd = new DatePicker();
+        // Tanggal Sampai hanya bisa dipilih pada/setelah Tanggal Mulai
+        dpStart.addDateListener(dpEnd::setMinDate);
 
         CustomButton btnFilter = new CustomButton("Filter").compact(90);
         btnFilter.addActionListener(e -> applyFilter());

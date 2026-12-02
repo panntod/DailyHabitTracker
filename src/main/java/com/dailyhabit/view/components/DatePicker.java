@@ -30,6 +30,10 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.function.Consumer;
 
 /**
  * Pemilih tanggal berupa kalender popup.
@@ -38,6 +42,7 @@ import java.time.YearMonth;
  * <ul>
  *   <li>&lt; &gt; pindah bulan, &laquo; &raquo; pindah tahun</li>
  *   <li>"Hari ini" memilih hari ini, "Hapus" mengosongkan pilihan (tanpa batas)</li>
+ *   <li>{@link #setMinDate(LocalDate)} menonaktifkan semua tanggal sebelum batas tersebut</li>
  * </ul>
  */
 public class DatePicker extends JComponent {
@@ -57,6 +62,8 @@ public class DatePicker extends JComponent {
     private final JPopupMenu popup = new JPopupMenu();
     private final CalendarPanel calendar = new CalendarPanel();
     private long popupClosedAt;
+    private LocalDate minDate;
+    private final List<Consumer<LocalDate>> listeners = new ArrayList<>();
 
     public DatePicker() {
         setFont(Theme.font(Font.PLAIN, 13));
@@ -125,12 +132,43 @@ public class DatePicker extends JComponent {
     }
 
     public void setDate(LocalDate date) {
+        boolean changed = !Objects.equals(this.selected, date);
         this.selected = date;
         repaint();
+        if (changed) {
+            for (Consumer<LocalDate> l : listeners) l.accept(date);
+        }
     }
 
     public void clear() {
         setDate(null);
+    }
+
+    /** Dipanggil setiap tanggal terpilih berubah (null bila dikosongkan). */
+    public void addDateListener(Consumer<LocalDate> listener) {
+        listeners.add(listener);
+    }
+
+    /**
+     * Batas tanggal paling awal yang boleh dipilih (null = tanpa batas).
+     * Tanggal sebelum batas tidak bisa diklik; pilihan yang sudah ada tapi kini
+     * sebelum batas otomatis dikosongkan.
+     */
+    public void setMinDate(LocalDate min) {
+        this.minDate = min;
+        if (selected != null && min != null && selected.isBefore(min)) {
+            clear();
+        }
+        calendar.showMonth(calendar.shown);
+        repaint();
+    }
+
+    public LocalDate getMinDate() {
+        return minDate;
+    }
+
+    private boolean isSelectable(LocalDate d) {
+        return minDate == null || !d.isBefore(minDate);
     }
 
     @Override
@@ -146,7 +184,10 @@ public class DatePicker extends JComponent {
         }
         // klik di kotak saat popup terbuka menutup popup lebih dulu; jangan langsung dibuka lagi
         if (System.currentTimeMillis() - popupClosedAt < 250) return;
-        calendar.showMonth(selected != null ? YearMonth.from(selected) : YearMonth.now());
+        LocalDate today = LocalDate.now();
+        LocalDate anchor = selected != null ? selected
+                : (minDate != null && minDate.isAfter(today) ? minDate : today);
+        calendar.showMonth(YearMonth.from(anchor));
         popup.show(this, 0, getHeight() + 4);
     }
 
@@ -190,6 +231,7 @@ public class DatePicker extends JComponent {
         private YearMonth shown = YearMonth.now();
         private final JLabel title = new JLabel("", JLabel.CENTER);
         private final DayGrid grid = new DayGrid();
+        private TextLink todayLink;
 
         CalendarPanel() {
             super(new BorderLayout(0, 8));
@@ -222,10 +264,11 @@ public class DatePicker extends JComponent {
                 clear();
                 popup.setVisible(false);
             }), BorderLayout.WEST);
-            footer.add(new TextLink("Hari ini", () -> {
+            todayLink = new TextLink("Hari ini", () -> {
                 setDate(LocalDate.now());
                 popup.setVisible(false);
-            }), BorderLayout.EAST);
+            });
+            footer.add(todayLink, BorderLayout.EAST);
 
             add(header, BorderLayout.NORTH);
             add(grid, BorderLayout.CENTER);
@@ -236,6 +279,7 @@ public class DatePicker extends JComponent {
         void showMonth(YearMonth ym) {
             shown = ym;
             title.setText(MONTHS[ym.getMonthValue() - 1] + " " + ym.getYear());
+            todayLink.setActive(isSelectable(LocalDate.now()));
             grid.repaint();
         }
 
@@ -253,6 +297,8 @@ public class DatePicker extends JComponent {
                     @Override
                     public void mouseMoved(MouseEvent e) {
                         int idx = cellAt(e.getX(), e.getY());
+                        LocalDate hd = dateAt(idx);
+                        if (hd == null || !isSelectable(hd)) idx = -1;   // tanggal nonaktif tidak di-hover
                         if (idx != hover) {
                             hover = idx;
                             repaint();
@@ -268,7 +314,7 @@ public class DatePicker extends JComponent {
                     @Override
                     public void mouseReleased(MouseEvent e) {
                         LocalDate d = dateAt(cellAt(e.getX(), e.getY()));
-                        if (d != null) {
+                        if (d != null && isSelectable(d)) {
                             setDate(d);
                             popup.setVisible(false);
                         }
@@ -311,15 +357,16 @@ public class DatePicker extends JComponent {
                     if (d == null) continue;
                     int x = (idx % 7) * CELL_W, y = HEAD_H + (idx / 7) * CELL_H;
                     boolean isSelected = d.equals(selected);
+                    boolean ok = isSelectable(d);
 
                     if (isSelected) {
                         g2.setColor(Theme.PRIMARY);
                         g2.fillRoundRect(x + 3, y + 2, CELL_W - 6, CELL_H - 4, 12, 12);
-                    } else if (idx == hover) {
+                    } else if (ok && idx == hover) {
                         g2.setColor(HOVER_BG);
                         g2.fillRoundRect(x + 3, y + 2, CELL_W - 6, CELL_H - 4, 12, 12);
                     }
-                    if (!isSelected && d.equals(today)) {
+                    if (!isSelected && ok && d.equals(today)) {
                         g2.setColor(Theme.PRIMARY);
                         g2.setStroke(new BasicStroke(1.5f));
                         g2.drawRoundRect(x + 3, y + 2, CELL_W - 7, CELL_H - 5, 12, 12);
@@ -328,7 +375,7 @@ public class DatePicker extends JComponent {
                     g2.setFont(Theme.font(isSelected ? Font.BOLD : Font.PLAIN, 13));
                     fm = g2.getFontMetrics();
                     String s = String.valueOf(d.getDayOfMonth());
-                    g2.setColor(isSelected ? Color.WHITE : Theme.TEXT);
+                    g2.setColor(isSelected ? Color.WHITE : (ok ? Theme.TEXT : new Color(0xC3C0CC)));
                     g2.drawString(s, x + (CELL_W - fm.stringWidth(s)) / 2,
                             y + (CELL_H - fm.getHeight()) / 2 + fm.getAscent());
                 }
@@ -386,6 +433,14 @@ public class DatePicker extends JComponent {
 
     /** Teks aksi kecil di bawah kalender ("Hapus", "Hari ini"). */
     private static class TextLink extends JLabel {
+        private boolean active = true;
+
+        void setActive(boolean active) {
+            this.active = active;
+            setForeground(active ? Theme.PRIMARY : Theme.MUTED);
+            setCursor(Cursor.getPredefinedCursor(active ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
+        }
+
         TextLink(String text, Runnable action) {
             super(text);
             setFont(Theme.font(Font.BOLD, 12));
@@ -395,17 +450,17 @@ public class DatePicker extends JComponent {
             addMouseListener(new MouseAdapter() {
                 @Override
                 public void mouseEntered(MouseEvent e) {
-                    setForeground(new Color(0x5B21B6));
+                    if (active) setForeground(new Color(0x5B21B6));
                 }
 
                 @Override
                 public void mouseExited(MouseEvent e) {
-                    setForeground(Theme.PRIMARY);
+                    if (active) setForeground(Theme.PRIMARY);
                 }
 
                 @Override
                 public void mouseReleased(MouseEvent e) {
-                    action.run();
+                    if (active) action.run();
                 }
             });
         }
