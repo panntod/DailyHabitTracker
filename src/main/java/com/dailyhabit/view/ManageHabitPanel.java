@@ -3,23 +3,28 @@ package com.dailyhabit.view;
 import com.dailyhabit.controller.HabitController;
 import com.dailyhabit.model.Category;
 import com.dailyhabit.model.DailyHabit;
+import com.dailyhabit.model.FrequencyHabit;
 import com.dailyhabit.model.Habit;
 import com.dailyhabit.model.WeeklyHabit;
 import com.dailyhabit.view.components.CustomButton;
 import com.dailyhabit.view.components.RoundedPanel;
 import com.dailyhabit.view.components.StyledTable;
 import com.dailyhabit.view.components.Theme;
+import com.dailyhabit.util.ValidationUtils;
 
 import javax.swing.BorderFactory;
+import javax.swing.DefaultListModel;
 import javax.swing.JComboBox;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JSpinner;
 import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.JScrollPane;
 import javax.swing.ListSelectionModel;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
@@ -257,10 +262,11 @@ public class ManageHabitPanel extends JPanel {
             }
         }
 
-        JComboBox<String> cmbType = new JComboBox<>(new String[]{"DAILY", "WEEKLY"});
+        JComboBox<String> cmbType = new JComboBox<>(new String[]{"DAILY", "WEEKLY", "FREKUENSI"});
         Theme.styleCombo(cmbType);
         if (isEdit) {
-            cmbType.setSelectedItem(habitToEdit.getHabitType());
+            cmbType.setSelectedItem(typeLabel(habitToEdit.getHabitType()));
+            cmbType.setEnabled(false);
         }
 
         JSpinner spnTarget = new JSpinner(new SpinnerNumberModel(isEdit ? habitToEdit.getTarget() : 1, 1, 100, 1));
@@ -271,7 +277,101 @@ public class ManageHabitPanel extends JPanel {
         y = addField(form, g, y, "Deskripsi", txtDesc);
         y = addField(form, g, y, "Kategori", cmbCategory);
         y = addField(form, g, y, "Tipe Habit", cmbType);
-        addField(form, g, y, "Target Frekuensi", spnTarget);
+        y = addField(form, g, y, "Target Frekuensi", spnTarget);
+
+        // Bagian jadwal waktu: hanya tampil ketika tipe "Frekuensi" dipilih
+        DefaultListModel<String> timeModel = new DefaultListModel<>();
+        if (isEdit && habitToEdit instanceof FrequencyHabit) {
+            for (String t : ((FrequencyHabit) habitToEdit).getJadwalWaktu()) {
+                timeModel.addElement(t);
+            }
+        }
+        JTextField txtTime = new JTextField(8);
+        Theme.styleField(txtTime);
+        txtTime.setToolTipText("Format jam:menit 24 jam, contoh 07:30 atau 07.30");
+        CustomButton btnAddTime = new CustomButton("Tambah").compact(90);
+        CustomButton btnRemoveTime = new CustomButton("Hapus Waktu", CustomButton.DANGER).compact(120);
+        JList<String> lstTimes = new JList<>(timeModel);
+        lstTimes.setFont(Theme.font(Font.PLAIN, 13));
+        lstTimes.setVisibleRowCount(4);
+        JScrollPane timeScroll = new JScrollPane(lstTimes);
+        timeScroll.setPreferredSize(new Dimension(240, 90));
+
+        JPanel timeInputRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        timeInputRow.setOpaque(false);
+        timeInputRow.add(txtTime);
+        timeInputRow.add(btnAddTime);
+        timeInputRow.add(btnRemoveTime);
+
+        JPanel schedulePanel = new JPanel(new BorderLayout(0, 6));
+        schedulePanel.setOpaque(false);
+        schedulePanel.add(Theme.fieldLabel("Jadwal Waktu (HH:mm, contoh 07:30)"), BorderLayout.NORTH);
+        JPanel scheduleBody = new JPanel(new BorderLayout(0, 6));
+        scheduleBody.setOpaque(false);
+        scheduleBody.add(timeInputRow, BorderLayout.NORTH);
+        scheduleBody.add(timeScroll, BorderLayout.CENTER);
+        schedulePanel.add(scheduleBody, BorderLayout.CENTER);
+        g.gridy = y++;
+        g.insets = new Insets(10, 0, 0, 0);
+        form.add(schedulePanel, g);
+
+        // Menambah satu waktu ke daftar: validasi format, tolak duplikat, jaga urutan naik
+        java.util.function.Supplier<Boolean> addTime = () -> {
+            String raw = txtTime.getText().trim();
+            if (raw.isEmpty()) {
+                return true;
+            }
+            if (!ValidationUtils.isValidTime(raw)) {
+                JOptionPane.showMessageDialog(dialog,
+                        "Format waktu tidak valid. Gunakan format jam:menit 24 jam (00:00 - 23:59), contoh 07:30.",
+                        "Peringatan", JOptionPane.WARNING_MESSAGE);
+                return false;
+            }
+            String normalized = ValidationUtils.normalizeTime(raw);
+            if (timeModel.contains(normalized)) {
+                JOptionPane.showMessageDialog(dialog, "Waktu " + normalized + " sudah ada di jadwal.",
+                        "Peringatan", JOptionPane.WARNING_MESSAGE);
+                return false;
+            }
+            List<String> all = new ArrayList<>();
+            for (int i = 0; i < timeModel.size(); i++) {
+                all.add(timeModel.get(i));
+            }
+            all.add(normalized);
+            java.util.Collections.sort(all);
+            timeModel.clear();
+            for (String t : all) {
+                timeModel.addElement(t);
+            }
+            txtTime.setText("");
+            return true;
+        };
+        btnAddTime.addActionListener(e -> addTime.get());
+        txtTime.addActionListener(e -> addTime.get());
+        btnRemoveTime.addActionListener(e -> {
+            int idx = lstTimes.getSelectedIndex();
+            if (idx < 0) {
+                JOptionPane.showMessageDialog(dialog, "Pilih waktu pada daftar yang ingin dihapus.",
+                        "Peringatan", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            timeModel.remove(idx);
+        });
+
+        // Tampilkan/sembunyikan bagian jadwal sesuai tipe; target tidak dipakai untuk Frekuensi
+        Runnable syncType = () -> {
+            boolean frequency = "FREKUENSI".equals(cmbType.getSelectedItem());
+            schedulePanel.setVisible(frequency);
+            if (frequency) {
+                spnTarget.setValue(1);
+            }
+            spnTarget.setEnabled(!frequency);
+            dialog.pack();
+        };
+        cmbType.addActionListener(e -> syncType.run());
+        boolean startFrequency = "FREKUENSI".equals(cmbType.getSelectedItem());
+        schedulePanel.setVisible(startFrequency);
+        spnTarget.setEnabled(!startFrequency);
         main.add(form, BorderLayout.CENTER);
 
         CustomButton btnCancel = new CustomButton("Batal", CustomButton.NEUTRAL).compact(100);
@@ -283,6 +383,8 @@ public class ManageHabitPanel extends JPanel {
             String desc = txtDesc.getText().trim();
             Category selectedCat = (Category) cmbCategory.getSelectedItem();
             int targetVal = (int) spnTarget.getValue();
+            boolean frequency = "FREKUENSI".equals(cmbType.getSelectedItem());
+            List<String> schedule = new ArrayList<>();
 
             if (name.isEmpty()) {
                 JOptionPane.showMessageDialog(dialog, "Nama habit tidak boleh kosong.", "Peringatan", JOptionPane.WARNING_MESSAGE);
@@ -293,8 +395,22 @@ public class ManageHabitPanel extends JPanel {
                 return;
             }
 
+            if (frequency) {
+                if (!addTime.get()) {   // waktu yang sudah diketik tapi belum ditambahkan ikut diproses
+                    return;
+                }
+                for (int i = 0; i < timeModel.size(); i++) {
+                    schedule.add(timeModel.get(i));
+                }
+                if (schedule.isEmpty()) {
+                    JOptionPane.showMessageDialog(dialog, "Tambahkan minimal satu waktu pada jadwal Frekuensi.",
+                            "Peringatan", JOptionPane.WARNING_MESSAGE);
+                    return;
+                }
+            }
+
             if (isEdit) {
-                String newType = (String) cmbType.getSelectedItem();
+                String newType = typeCode((String) cmbType.getSelectedItem());
                 // DailyHabit & WeeklyHabit adalah class berbeda, jadi bila tipe diganti
                 // objeknya dibuat ulang dengan tipe baru (id, pemilik, tanggal dibuat, status tetap).
                 Habit updated;
@@ -302,6 +418,9 @@ public class ManageHabitPanel extends JPanel {
                     updated = habitToEdit;
                 } else if ("WEEKLY".equalsIgnoreCase(newType)) {
                     updated = new WeeklyHabit(habitToEdit.getIdHabit(), habitToEdit.getUserId(), name, desc,
+                            selectedCat, targetVal, habitToEdit.getCreatedAt(), habitToEdit.isActive());
+                } else if ("FREQUENCY".equalsIgnoreCase(newType)) {
+                    updated = new FrequencyHabit(habitToEdit.getIdHabit(), habitToEdit.getUserId(), name, desc,
                             selectedCat, targetVal, habitToEdit.getCreatedAt(), habitToEdit.isActive());
                 } else {
                     updated = new DailyHabit(habitToEdit.getIdHabit(), habitToEdit.getUserId(), name, desc,
@@ -311,6 +430,10 @@ public class ManageHabitPanel extends JPanel {
                 updated.setDeskripsi(desc);
                 updated.setCategory(selectedCat);
                 updated.setTarget(targetVal);
+
+                if (updated instanceof FrequencyHabit) {
+                    ((FrequencyHabit) updated).setJadwalWaktu(schedule);
+                }
 
                 habitController.updateHabit(updated,
                         () -> SwingUtilities.invokeLater(() -> {
@@ -322,8 +445,8 @@ public class ManageHabitPanel extends JPanel {
                                 JOptionPane.showMessageDialog(dialog, error, "Gagal", JOptionPane.ERROR_MESSAGE))
                 );
             } else {
-                String typeStr = (String) cmbType.getSelectedItem();
-                habitController.createHabit(name, desc, selectedCat.getId(), typeStr, targetVal,
+                String typeStr = typeCode((String) cmbType.getSelectedItem());
+                habitController.createHabit(name, desc, selectedCat.getId(), typeStr, targetVal, schedule,
                         () -> SwingUtilities.invokeLater(() -> {
                             dialog.dispose();
                             loadHabits();
@@ -347,6 +470,20 @@ public class ManageHabitPanel extends JPanel {
         dialog.setMinimumSize(new Dimension(420, dialog.getHeight()));
         dialog.setLocationRelativeTo(this);
         dialog.setVisible(true);
+    }
+
+        /** Label dropdown -> kode tipe habit yang disimpan (Daily/Weekly/Frekuensi). */
+    private static String typeCode(String label) {
+        if ("WEEKLY".equals(label)) return "WEEKLY";
+        if ("FREKUENSI".equals(label)) return "FREQUENCY";
+        return "DAILY";
+    }
+
+    /** Kode tipe habit -> label dropdown. */
+    private static String typeLabel(String code) {
+        if ("WEEKLY".equalsIgnoreCase(code)) return "WEEKLY";
+        if ("FREQUENCY".equalsIgnoreCase(code)) return "FREKUENSI";
+        return "DAILY";
     }
 
     /** Tambahkan satu baris form (label di atas field); kembalikan indeks baris berikutnya. */

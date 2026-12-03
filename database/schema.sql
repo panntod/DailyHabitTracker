@@ -24,8 +24,9 @@ CREATE TABLE habits (
     category_id INT NOT NULL REFERENCES categories(id) ON DELETE RESTRICT,
     name VARCHAR(150) NOT NULL,
     description TEXT,
-    habit_type VARCHAR(20) NOT NULL CHECK (habit_type IN ('DAILY', 'WEEKLY')),
+    habit_type VARCHAR(20) NOT NULL CHECK (habit_type IN ('DAILY', 'WEEKLY', 'FREQUENCY')),
     target INT NOT NULL DEFAULT 1 CHECK (target > 0),
+    schedule_times TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     is_active BOOLEAN NOT NULL DEFAULT TRUE
 );

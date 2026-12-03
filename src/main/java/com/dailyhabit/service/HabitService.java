@@ -2,6 +2,7 @@ package com.dailyhabit.service;
 
 import com.dailyhabit.model.Category;
 import com.dailyhabit.model.DailyHabit;
+import com.dailyhabit.model.FrequencyHabit;
 import com.dailyhabit.model.Habit;
 import com.dailyhabit.model.HabitLog;
 import com.dailyhabit.model.WeeklyHabit;
@@ -29,6 +30,11 @@ public class HabitService {
 
     public Habit createHabit(int userId, String name, String description, int categoryId,
                              String habitType, int target) throws Exception {
+        return createHabit(userId, name, description, categoryId, habitType, target, null);
+    }
+
+    public Habit createHabit(int userId, String name, String description, int categoryId,
+                             String habitType, int target, List<String> jadwalWaktu) throws Exception {
         ValidationUtils.requireNotBlank(name, "Nama Habit");
         ValidationUtils.requirePositive(target, "Target");
 
@@ -40,6 +46,11 @@ public class HabitService {
         Habit habit;
         if ("WEEKLY".equalsIgnoreCase(habitType)) {
             habit = new WeeklyHabit(userId, name.trim(), description != null ? description.trim() : "", category, target);
+        } else if ("FREQUENCY".equalsIgnoreCase(habitType)) {
+            FrequencyHabit frequencyHabit = new FrequencyHabit(userId, name.trim(), description != null ? description.trim() : "", category, target);
+            frequencyHabit.setJadwalWaktu(jadwalWaktu);
+            requireSchedule(frequencyHabit);
+            habit = frequencyHabit;
         } else {
             habit = new DailyHabit(userId, name.trim(), description != null ? description.trim() : "", category, target);
         }
@@ -59,7 +70,17 @@ public class HabitService {
             throw new IllegalArgumentException("Kategori tidak valid.");
         }
 
+        if (habit instanceof FrequencyHabit) {
+            requireSchedule((FrequencyHabit) habit);
+        }
+
         return habitRepository.update(habit);
+    }
+
+    private static void requireSchedule(FrequencyHabit habit) {
+        if (habit.getJadwalWaktu().isEmpty()) {
+            throw new IllegalArgumentException("Habit Frekuensi harus memiliki minimal satu waktu jadwal.");
+        }
     }
 
     public boolean deleteHabit(int habitId, int userId) throws Exception {

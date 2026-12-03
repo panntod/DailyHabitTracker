@@ -1,6 +1,7 @@
 package com.dailyhabit.view.components;
 
 import com.dailyhabit.model.DailyHabit;
+import com.dailyhabit.model.FrequencyHabit;
 import com.dailyhabit.model.Habit;
 
 import javax.swing.JComponent;
@@ -36,7 +37,16 @@ public class HabitCard extends RoundedPanel {
         if (habit.getDeskripsi() != null && !habit.getDeskripsi().trim().isEmpty()) {
             meta += "  |  " + habit.getDeskripsi().trim();
         }
+        if (habit instanceof FrequencyHabit) {
+            meta = cat + "  |  Jadwal: " + String.join(", ", ((FrequencyHabit) habit).getJadwalWaktu());
+            if (habit.getDeskripsi() != null && !habit.getDeskripsi().trim().isEmpty()) {
+                meta += "  |  " + habit.getDeskripsi().trim();
+            }
+        }
         JLabel sub = new JLabel(meta);
+        if (habit instanceof FrequencyHabit) {
+            sub.setToolTipText(meta);
+        }
         sub.setFont(Theme.font(Font.PLAIN, 12));
         sub.setForeground(Theme.MUTED);
 

@@ -78,6 +78,11 @@ public class HabitController {
 
     public void createHabit(String name, String description, int categoryId, String habitType, int target,
                             Runnable onSuccess, Consumer<String> onError) {
+        createHabit(name, description, categoryId, habitType, target, null, onSuccess, onError);
+    }
+
+    public void createHabit(String name, String description, int categoryId, String habitType, int target,
+                            List<String> jadwalWaktu, Runnable onSuccess, Consumer<String> onError) {
         User user = LoginController.getCurrentUser();
         if (user == null) {
             onError.accept("Pengguna belum login.");
@@ -87,7 +92,7 @@ public class HabitController {
         SwingWorker<Habit, Void> worker = new SwingWorker<>() {
             @Override
             protected Habit doInBackground() throws Exception {
-                return habitService.createHabit(user.getId(), name, description, categoryId, habitType, target);
+                return habitService.createHabit(user.getId(), name, description, categoryId, habitType, target, jadwalWaktu);
             }
 
             @Override
