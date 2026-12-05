@@ -286,9 +286,21 @@ public class ManageHabitPanel extends JPanel {
                 timeModel.addElement(t);
             }
         }
-        JTextField txtTime = new JTextField(8);
-        Theme.styleField(txtTime);
-        txtTime.setToolTipText("Format jam:menit 24 jam, contoh 07:30 atau 07.30");
+        JSpinner spnHour = new JSpinner(new SpinnerNumberModel(7, 0, 23, 1));
+        JSpinner spnMinute = new JSpinner(new SpinnerNumberModel(0, 0, 59, 1));
+        spnHour.setEditor(new JSpinner.NumberEditor(spnHour, "00"));
+        spnMinute.setEditor(new JSpinner.NumberEditor(spnMinute, "00"));
+        Theme.styleSpinner(spnHour);
+        Theme.styleSpinner(spnMinute);
+        spnHour.setPreferredSize(new Dimension(64, 38));
+        spnMinute.setPreferredSize(new Dimension(64, 38));
+        spnHour.setToolTipText("Jam (00-23)");
+        spnMinute.setToolTipText("Menit (00-59)");
+        // Pilih lewat tombol panah, bukan diketik
+        ((JSpinner.DefaultEditor) spnHour.getEditor()).getTextField().setEditable(false);
+        ((JSpinner.DefaultEditor) spnMinute.getEditor()).getTextField().setEditable(false);
+        JLabel lblColon = new JLabel(":");
+        lblColon.setFont(Theme.font(Font.BOLD, 16));
         CustomButton btnAddTime = new CustomButton("Tambah").compact(90);
         CustomButton btnRemoveTime = new CustomButton("Hapus Waktu", CustomButton.DANGER).compact(120);
         JList<String> lstTimes = new JList<>(timeModel);
@@ -299,13 +311,15 @@ public class ManageHabitPanel extends JPanel {
 
         JPanel timeInputRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         timeInputRow.setOpaque(false);
-        timeInputRow.add(txtTime);
+        timeInputRow.add(spnHour);
+        timeInputRow.add(lblColon);
+        timeInputRow.add(spnMinute);
         timeInputRow.add(btnAddTime);
         timeInputRow.add(btnRemoveTime);
 
         JPanel schedulePanel = new JPanel(new BorderLayout(0, 6));
         schedulePanel.setOpaque(false);
-        schedulePanel.add(Theme.fieldLabel("Jadwal Waktu (HH:mm, contoh 07:30)"), BorderLayout.NORTH);
+        schedulePanel.add(Theme.fieldLabel("Jadwal Waktu (atur jam & menit, lalu klik Tambah)"), BorderLayout.NORTH);
         JPanel scheduleBody = new JPanel(new BorderLayout(0, 6));
         scheduleBody.setOpaque(false);
         scheduleBody.add(timeInputRow, BorderLayout.NORTH);
@@ -317,10 +331,7 @@ public class ManageHabitPanel extends JPanel {
 
         // Menambah satu waktu ke daftar: validasi format, tolak duplikat, jaga urutan naik
         java.util.function.Supplier<Boolean> addTime = () -> {
-            String raw = txtTime.getText().trim();
-            if (raw.isEmpty()) {
-                return true;
-            }
+            String raw = String.format("%02d:%02d", (int) spnHour.getValue(), (int) spnMinute.getValue());
             if (!ValidationUtils.isValidTime(raw)) {
                 JOptionPane.showMessageDialog(dialog,
                         "Format waktu tidak valid. Gunakan format jam:menit 24 jam (00:00 - 23:59), contoh 07:30.",
@@ -343,11 +354,9 @@ public class ManageHabitPanel extends JPanel {
             for (String t : all) {
                 timeModel.addElement(t);
             }
-            txtTime.setText("");
             return true;
         };
         btnAddTime.addActionListener(e -> addTime.get());
-        txtTime.addActionListener(e -> addTime.get());
         btnRemoveTime.addActionListener(e -> {
             int idx = lstTimes.getSelectedIndex();
             if (idx < 0) {
@@ -396,9 +405,6 @@ public class ManageHabitPanel extends JPanel {
             }
 
             if (frequency) {
-                if (!addTime.get()) {   // waktu yang sudah diketik tapi belum ditambahkan ikut diproses
-                    return;
-                }
                 for (int i = 0; i < timeModel.size(); i++) {
                     schedule.add(timeModel.get(i));
                 }
