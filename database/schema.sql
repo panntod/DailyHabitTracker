@@ -1,9 +1,7 @@
--- Daily Habit Tracker Database Schema
--- Database: daily_habit_tracker
-
+BEGIN;
 
 -- 1. Users Table
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
     id SERIAL PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
     username VARCHAR(50) NOT NULL UNIQUE,
@@ -12,13 +10,13 @@ CREATE TABLE users (
 );
 
 -- 2. Categories Table
-CREATE TABLE categories (
+CREATE TABLE IF NOT EXISTS categories (
     id SERIAL PRIMARY KEY,
     name VARCHAR(50) NOT NULL UNIQUE
 );
 
 -- 3. Habits Table
-CREATE TABLE habits (
+CREATE TABLE IF NOT EXISTS habits (
     id SERIAL PRIMARY KEY,
     user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     category_id INT NOT NULL REFERENCES categories(id) ON DELETE RESTRICT,
@@ -31,8 +29,11 @@ CREATE TABLE habits (
     is_active BOOLEAN NOT NULL DEFAULT TRUE
 );
 
+-- Pastikan kolom schedule_times tersedia jika tabel habits dibuat dari versi lama
+ALTER TABLE habits ADD COLUMN IF NOT EXISTS schedule_times TEXT;
+
 -- 4. Habit Logs Table
-CREATE TABLE habit_logs (
+CREATE TABLE IF NOT EXISTS habit_logs (
     id SERIAL PRIMARY KEY,
     habit_id INT NOT NULL REFERENCES habits(id) ON DELETE CASCADE,
     completion_date DATE NOT NULL,
@@ -42,15 +43,17 @@ CREATE TABLE habit_logs (
 );
 
 -- Indexes for performance
-CREATE INDEX idx_habits_user_id ON habits(user_id);
-CREATE INDEX idx_habits_category_id ON habits(category_id);
-CREATE INDEX idx_habit_logs_habit_id ON habit_logs(habit_id);
-CREATE INDEX idx_habit_logs_date ON habit_logs(completion_date);
+CREATE INDEX IF NOT EXISTS idx_habits_user_id ON habits(user_id);
+CREATE INDEX IF NOT EXISTS idx_habits_category_id ON habits(category_id);
+CREATE INDEX IF NOT EXISTS idx_habit_logs_habit_id ON habit_logs(habit_id);
+CREATE INDEX IF NOT EXISTS idx_habit_logs_completion_date ON habit_logs(completion_date);
 
 -- Insert Default Categories
-INSERT INTO categories (name) VALUES 
+INSERT INTO categories (name) VALUES
 ('Academic'),
 ('Health'),
 ('Personal'),
 ('Productivity')
 ON CONFLICT (name) DO NOTHING;
+
+COMMIT;

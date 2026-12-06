@@ -47,7 +47,7 @@ public class HabitRepository {
     }
 
     public boolean update(Habit habit) throws SQLException {
-        String sql = "UPDATE habits SET category_id = ?, name = ?, description = ?, habit_type = ?, target = ?, is_active = ?, schedule_time = ? " +
+        String sql = "UPDATE habits SET category_id = ?, name = ?, description = ?, habit_type = ?, target = ?, is_active = ?, schedule_times = ? " +
                      "WHERE id = ? AND user_id = ?";
         try (Connection conn = dbConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -56,10 +56,10 @@ public class HabitRepository {
             ps.setString(3, habit.getDeskripsi());
             ps.setString(4, habit.getHabitType());
             ps.setInt(5, habit.getTarget());
-            ps.setBoolean(5, habit.isActive());
-            ps.setString(6, scheduleOf(habit));
-            ps.setInt(7, habit.getIdHabit());
-            ps.setInt(8, habit.getUserId());
+            ps.setBoolean(6, habit.isActive());
+            ps.setString(7, scheduleOf(habit));
+            ps.setInt(8, habit.getIdHabit());
+            ps.setInt(9, habit.getUserId());
             return ps.executeUpdate() > 0;
         }
     }
