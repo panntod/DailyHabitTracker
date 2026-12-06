@@ -85,7 +85,7 @@ public class DailyHabitIntegrationTest {
                 "Menjaga hidrasi harian",
                 testCategory.getId(),
                 "DAILY",
-                1
+                3
         );
         assertNotNull(dailyHabit);
         assertEquals("DAILY", dailyHabit.getHabitType());
@@ -119,29 +119,33 @@ public class DailyHabitIntegrationTest {
 
     @Test
     @Order(5)
-    public void testHabitCompletionAndPreventDuplicate() throws Exception {
+    public void testHabitCanBeCompletedUpToItsDailyTarget() throws Exception {
         LocalDate today = LocalDate.now();
 
-        // Complete daily habit
-        boolean completed = habitService.completeHabit(dailyHabit.getIdHabit(), today);
-        assertTrue(completed);
+        assertTrue(habitService.completeHabit(dailyHabit.getIdHabit(), testUser1.getId(), today));
+        assertTrue(habitService.completeHabit(dailyHabit.getIdHabit(), testUser1.getId(), today));
 
-        // Test Duplicate prevention
+        Habit partial = habitService.getHabitById(dailyHabit.getIdHabit(), testUser1.getId());
+        assertFalse(partial.isCompletedToday());
+        assertEquals(2, partial.getCompletedCount());
+        assertEquals(200.0 / 3.0, partial.getProgress(), 0.01);
+
+        assertTrue(habitService.completeHabit(dailyHabit.getIdHabit(), testUser1.getId(), today));
         assertThrows(IllegalStateException.class, () -> {
-            habitService.completeHabit(dailyHabit.getIdHabit(), today);
-        }, "Should prevent duplicate completion on the same date");
+            habitService.completeHabit(dailyHabit.getIdHabit(), testUser1.getId(), today);
+        }, "Completions should stop when the daily target is reached");
 
-        // Verify progress enrichment
         Habit reloaded = habitService.getHabitById(dailyHabit.getIdHabit(), testUser1.getId());
         assertTrue(reloaded.isCompletedToday());
         assertEquals(100.0, reloaded.getProgress(), 0.01);
 
-        // Test Undo completion
-        boolean undone = habitService.undoCompletion(dailyHabit.getIdHabit(), today);
+        boolean undone = habitService.undoCompletion(dailyHabit.getIdHabit(), testUser1.getId(), today);
         assertTrue(undone);
+        Habit afterUndo = habitService.getHabitById(dailyHabit.getIdHabit(), testUser1.getId());
+        assertFalse(afterUndo.isCompletedToday());
+        assertEquals(2, afterUndo.getCompletedCount());
 
-        // Re-complete so subsequent tests have logs
-        habitService.completeHabit(dailyHabit.getIdHabit(), today);
+        habitService.completeHabit(dailyHabit.getIdHabit(), testUser1.getId(), today);
     }
 
     @Test

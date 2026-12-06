@@ -234,7 +234,6 @@ DailyHabitTracker/
                                              │     completion_date    │
                                              │     status             │
                                              │     created_at         │
-                                             │ UQ(habit_id, comp_date)│
                                              └────────────────────────┘
 ```
 
@@ -242,7 +241,9 @@ DailyHabitTracker/
 1. **`users`**: Menyimpan identitas pengguna, username unik, dan hash password BCrypt.
 2. **`categories`**: Menyimpan data kategori bawaan (*Academic*, *Health*, *Personal*, *Productivity*).
 3. **`habits`**: Menyimpan data habit dengan tipe `DAILY` atau `WEEKLY` serta target frekuensi. Memiliki relasi cascade ke `users`.
-4. **`habit_logs`**: Mencatat riwayat penyelesaian habit per tanggal. Memiliki **Unique Constraint** `(habit_id, completion_date)` untuk mencegah penyelesaian ganda pada hari yang sama.
+4. **`habit_logs`**: Mencatat setiap penyelesaian habit. Habit harian dapat memiliki beberapa catatan pada tanggal yang sama hingga target frekuensinya tercapai; habit mingguan tetap hanya dapat dicatat sekali per hari.
+
+Pada basis data lama, batas satu catatan per hari dihapus otomatis saat penyelesaian habit pertama kali disimpan setelah aplikasi diperbarui.
 
 ---
 

@@ -30,12 +30,13 @@ public class ProgressService {
         if (habit == null) return;
         LocalDate today = LocalDate.now();
 
-        boolean doneToday = habitLogRepository.isCompletedOnDate(habit.getIdHabit(), today);
-        habit.setCompletedToday(doneToday);
-
         if (habit instanceof DailyHabit) {
-            habit.setCompletedCount(doneToday ? 1 : 0);
+            int countToday = habitLogRepository.countCompletionsOnDate(habit.getIdHabit(), today);
+            habit.setCompletedCount(countToday);
+            habit.setCompletedToday(countToday >= habit.getTarget());
         } else if (habit instanceof WeeklyHabit) {
+            boolean doneToday = habitLogRepository.isCompletedOnDate(habit.getIdHabit(), today);
+            habit.setCompletedToday(doneToday);
             LocalDate startOfWeek = DateUtils.getStartOfWeek(today);
             LocalDate endOfWeek = DateUtils.getEndOfWeek(today);
             int countThisWeek = habitLogRepository.countCompletionsBetween(habit.getIdHabit(), startOfWeek, endOfWeek);

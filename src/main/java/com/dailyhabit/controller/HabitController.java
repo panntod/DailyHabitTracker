@@ -166,10 +166,16 @@ public class HabitController {
     }
 
     public void completeHabit(int habitId, LocalDate date, Runnable onSuccess, Consumer<String> onError) {
+        User user = LoginController.getCurrentUser();
+        if (user == null) {
+            onError.accept("Pengguna belum login.");
+            return;
+        }
+
         SwingWorker<Boolean, Void> worker = new SwingWorker<>() {
             @Override
             protected Boolean doInBackground() throws Exception {
-                return habitService.completeHabit(habitId, date);
+                return habitService.completeHabit(habitId, user.getId(), date);
             }
 
             @Override
@@ -187,10 +193,16 @@ public class HabitController {
     }
 
     public void undoCompletion(int habitId, LocalDate date, Runnable onSuccess, Consumer<String> onError) {
+        User user = LoginController.getCurrentUser();
+        if (user == null) {
+            onError.accept("Pengguna belum login.");
+            return;
+        }
+
         SwingWorker<Boolean, Void> worker = new SwingWorker<>() {
             @Override
             protected Boolean doInBackground() throws Exception {
-                return habitService.undoCompletion(habitId, date);
+                return habitService.undoCompletion(habitId, user.getId(), date);
             }
 
             @Override

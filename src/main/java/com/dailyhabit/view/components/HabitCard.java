@@ -90,9 +90,14 @@ public class HabitCard extends RoundedPanel {
         center.add(top, BorderLayout.NORTH);
         center.add(progressRow, BorderLayout.SOUTH);
 
+        String actionLabel = habit.isCompletedToday()
+                ? "Batal Selesai"
+                : habit.getCompletedCount() > 0
+                        ? "Lanjutkan (" + habit.getCompletedCount() + "/" + habit.getTarget() + ")"
+                        : "Selesaikan";
         CustomButton action = habit.isCompletedToday()
-                ? new CustomButton("Batal Selesai", CustomButton.NEUTRAL)
-                : new CustomButton("Selesaikan");
+                ? new CustomButton(actionLabel, CustomButton.NEUTRAL)
+                : new CustomButton(actionLabel);
         action.addActionListener(e -> { if (onToggle != null) onToggle.accept(habit); });
 
         JPanel buttonWrap = new JPanel(new GridBagLayout());   // agar tombol tidak melar vertikal

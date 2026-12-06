@@ -38,9 +38,11 @@ CREATE TABLE IF NOT EXISTS habit_logs (
     habit_id INT NOT NULL REFERENCES habits(id) ON DELETE CASCADE,
     completion_date DATE NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'COMPLETED',
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT uq_habit_date UNIQUE (habit_id, completion_date)
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Also migrates databases created with the previous one-completion-per-day schema.
+ALTER TABLE habit_logs DROP CONSTRAINT IF EXISTS uq_habit_date;
 
 -- Indexes for performance
 CREATE INDEX IF NOT EXISTS idx_habits_user_id ON habits(user_id);

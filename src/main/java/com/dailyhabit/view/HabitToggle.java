@@ -10,7 +10,7 @@ import java.time.LocalDate;
 
 /**
  * Logika bersama "selesaikan / batalkan" habit hari ini, dipakai Dashboard dan Habit Hari Ini.
- * Penyelesaian ganda ditolak oleh service; undo meminta konfirmasi lebih dulu.
+ * Setiap pencatatan dan undo meminta konfirmasi lebih dulu.
  */
 final class HabitToggle {
     private HabitToggle() {}
@@ -19,7 +19,9 @@ final class HabitToggle {
         LocalDate today = LocalDate.now();
         if (habit.isCompletedToday()) {
             int confirm = JOptionPane.showConfirmDialog(parent,
-                    "Batalkan penyelesaian habit '" + habit.getNamaHabit() + "' hari ini?",
+                    "Batalkan satu penyelesaian terakhir habit '" + habit.getNamaHabit()
+                            + "' hari ini? Progress saat ini: " + habit.getCompletedCount()
+                            + "/" + habit.getTarget() + ".",
                     "Konfirmasi Undo", JOptionPane.YES_NO_OPTION);
             if (confirm != JOptionPane.YES_OPTION) return;
             controller.undoCompletion(habit.getIdHabit(), today,
@@ -27,6 +29,12 @@ final class HabitToggle {
                     error -> SwingUtilities.invokeLater(() ->
                             JOptionPane.showMessageDialog(parent, error, "Error", JOptionPane.ERROR_MESSAGE)));
         } else {
+            int confirm = JOptionPane.showConfirmDialog(parent,
+                    "Lanjutkan menyelesaikan habit '" + habit.getNamaHabit()
+                            + "'? Progress saat ini: " + habit.getCompletedCount()
+                            + "/" + habit.getTarget() + ".",
+                    "Konfirmasi Penyelesaian", JOptionPane.YES_NO_OPTION);
+            if (confirm != JOptionPane.YES_OPTION) return;
             controller.completeHabit(habit.getIdHabit(), today,
                     () -> SwingUtilities.invokeLater(onDone),
                     error -> SwingUtilities.invokeLater(() ->

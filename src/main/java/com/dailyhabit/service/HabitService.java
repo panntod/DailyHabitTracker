@@ -107,22 +107,18 @@ public class HabitService {
         return habits;
     }
 
-    public boolean completeHabit(int habitId, LocalDate date) throws Exception {
+    public boolean completeHabit(int habitId, int userId, LocalDate date) throws Exception {
         if (date == null) {
             date = LocalDate.now();
         }
-        if (habitLogRepository.isCompletedOnDate(habitId, date)) {
-            throw new IllegalStateException("Habit ini sudah diselesaikan pada tanggal " + date + ".");
-        }
-        HabitLog log = new HabitLog(habitId, date, "COMPLETED");
-        return habitLogRepository.save(log);
+        return habitLogRepository.saveCompletion(habitId, userId, date);
     }
 
-    public boolean undoCompletion(int habitId, LocalDate date) throws Exception {
+    public boolean undoCompletion(int habitId, int userId, LocalDate date) throws Exception {
         if (date == null) {
             date = LocalDate.now();
         }
-        return habitLogRepository.delete(habitId, date);
+        return habitLogRepository.deleteLatestCompletion(habitId, userId, date);
     }
 
     public List<Category> getAllCategories() throws Exception {

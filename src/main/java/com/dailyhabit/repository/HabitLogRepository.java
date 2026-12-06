@@ -13,34 +13,106 @@ import java.util.Map;
 
 public class HabitLogRepository {
     private final DatabaseConnection dbConnection;
+    private static volatile boolean multipleDailyCompletionsEnabled;
 
     public HabitLogRepository() {
         this.dbConnection = DatabaseConnection.getInstance();
     }
 
-    public boolean save(HabitLog log) throws SQLException {
-        String sql = "INSERT INTO habit_logs (habit_id, completion_date, status, created_at) " +
-                     "VALUES (?, ?, ?, ?) " +
-                     "ON CONFLICT (habit_id, completion_date) DO NOTHING";
+    public boolean saveCompletion(int habitId, int userId, LocalDate date) throws SQLException {
+        enableMultipleDailyCompletions();
+        String checkHabitSql = "SELECT target, habit_type FROM habits WHERE id = ? AND user_id = ? FOR UPDATE";
+        String countSql = "SELECT COUNT(*) FROM habit_logs WHERE habit_id = ? AND completion_date = ?";
+        String insertSql = "INSERT INTO habit_logs (habit_id, completion_date, status, created_at) " +
+                           "VALUES (?, ?, 'COMPLETED', ?)";
+
+        try (Connection conn = dbConnection.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                int target;
+                String habitType;
+                try (PreparedStatement ps = conn.prepareStatement(checkHabitSql)) {
+                    ps.setInt(1, habitId);
+                    ps.setInt(2, userId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            throw new IllegalArgumentException("Habit tidak ditemukan.");
+                        }
+                        target = rs.getInt("target");
+                        habitType = rs.getString("habit_type");
+                    }
+                }
+
+                int completedCount;
+                try (PreparedStatement ps = conn.prepareStatement(countSql)) {
+                    ps.setInt(1, habitId);
+                    ps.setDate(2, Date.valueOf(date));
+                    try (ResultSet rs = ps.executeQuery()) {
+                        rs.next();
+                        completedCount = rs.getInt(1);
+                    }
+                }
+
+                if ("DAILY".equalsIgnoreCase(habitType) && completedCount >= target) {
+                    throw new IllegalStateException("Target habit hari ini sudah tercapai.");
+                }
+                if ("WEEKLY".equalsIgnoreCase(habitType) && completedCount > 0) {
+                    throw new IllegalStateException("Habit mingguan ini sudah diselesaikan hari ini.");
+                }
+
+                try (PreparedStatement ps = conn.prepareStatement(insertSql)) {
+                    ps.setInt(1, habitId);
+                    ps.setDate(2, Date.valueOf(date));
+                    ps.setTimestamp(3, Timestamp.valueOf(LocalDateTime.now()));
+                    boolean saved = ps.executeUpdate() > 0;
+                    conn.commit();
+                    return saved;
+                }
+            } catch (SQLException | RuntimeException e) {
+                conn.rollback();
+                throw e;
+            }
+        }
+    }
+
+    private void enableMultipleDailyCompletions() throws SQLException {
+        if (multipleDailyCompletionsEnabled) return;
+        synchronized (HabitLogRepository.class) {
+            if (multipleDailyCompletionsEnabled) return;
+            try (Connection conn = dbConnection.getConnection();
+                 Statement statement = conn.createStatement()) {
+                statement.execute("ALTER TABLE habit_logs DROP CONSTRAINT IF EXISTS uq_habit_date");
+            }
+            multipleDailyCompletionsEnabled = true;
+        }
+    }
+
+    public boolean deleteLatestCompletion(int habitId, int userId, LocalDate date) throws SQLException {
+        String sql = "DELETE FROM habit_logs WHERE id = (" +
+                     "SELECT hl.id FROM habit_logs hl " +
+                     "JOIN habits h ON h.id = hl.habit_id " +
+                     "WHERE hl.habit_id = ? AND h.user_id = ? AND hl.completion_date = ? " +
+                     "ORDER BY hl.created_at DESC, hl.id DESC LIMIT 1)";
         try (Connection conn = dbConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, log.getHabitId());
-            ps.setDate(2, Date.valueOf(log.getCompletionDate()));
-            ps.setString(3, log.getStatus() != null ? log.getStatus() : "COMPLETED");
-            LocalDateTime now = log.getCreatedAt() != null ? log.getCreatedAt() : LocalDateTime.now();
-            ps.setTimestamp(4, Timestamp.valueOf(now));
+            ps.setInt(1, habitId);
+            ps.setInt(2, userId);
+            ps.setDate(3, Date.valueOf(date));
             return ps.executeUpdate() > 0;
         }
     }
 
-    public boolean delete(int habitId, LocalDate date) throws SQLException {
-        String sql = "DELETE FROM habit_logs WHERE habit_id = ? AND completion_date = ?";
+    public int countCompletionsOnDate(int habitId, LocalDate date) throws SQLException {
+        String sql = "SELECT COUNT(*) FROM habit_logs WHERE habit_id = ? AND completion_date = ?";
         try (Connection conn = dbConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, habitId);
             ps.setDate(2, Date.valueOf(date));
-            return ps.executeUpdate() > 0;
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return rs.getInt(1);
+            }
         }
+        return 0;
     }
 
     public boolean isCompletedOnDate(int habitId, LocalDate date) throws SQLException {
