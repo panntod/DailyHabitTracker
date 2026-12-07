@@ -1,6 +1,7 @@
 package com.dailyhabit.service;
 
 import com.dailyhabit.model.DailyHabit;
+import com.dailyhabit.model.FrequencyHabit;
 import com.dailyhabit.model.Habit;
 import com.dailyhabit.model.WeeklyHabit;
 import com.dailyhabit.repository.HabitLogRepository;
@@ -41,6 +42,9 @@ public class ProgressService {
             LocalDate endOfWeek = DateUtils.getEndOfWeek(today);
             int countThisWeek = habitLogRepository.countCompletionsBetween(habit.getIdHabit(), startOfWeek, endOfWeek);
             habit.setCompletedCount(countThisWeek);
+        }
+        if (habit instanceof FrequencyHabit) {
+            habit.setCompletedCount(habit.isCompletedToday() ? habit.getTarget() : 0);
         }
     }
 

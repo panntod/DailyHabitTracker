@@ -50,6 +50,7 @@ public class FrequencyHabit extends DailyHabit {
         }
         jadwalWaktu.clear();
         jadwalWaktu.addAll(sorted);
+        setTarget(Math.max(1, jadwalWaktu.size()));   // target otomatis = jumlah waktu pada jadwal
     }
 
     /** Bentuk teks untuk disimpan di database, contoh: "07:30,12:00,15:15". */

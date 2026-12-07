@@ -277,7 +277,23 @@ public class ManageHabitPanel extends JPanel {
         y = addField(form, g, y, "Deskripsi", txtDesc);
         y = addField(form, g, y, "Kategori", cmbCategory);
         y = addField(form, g, y, "Tipe Habit", cmbType);
-        y = addField(form, g, y, "Target Frekuensi", spnTarget);
+        // Baris target: Daily/Weekly memakai input angka; Frekuensi menampilkan "Repetisi" otomatis
+        JLabel lblTarget = Theme.fieldLabel("Target Frekuensi");
+        JLabel lblRepeat = new JLabel("0x per hari");
+        lblRepeat.setFont(Theme.font(Font.PLAIN, 13));
+        lblRepeat.setForeground(Theme.TEXT);
+        lblRepeat.setPreferredSize(new Dimension(lblRepeat.getPreferredSize().width, 38));
+        java.awt.CardLayout targetCards = new java.awt.CardLayout();
+        JPanel targetHolder = new JPanel(targetCards);
+        targetHolder.setOpaque(false);
+        targetHolder.add(spnTarget, "target");
+        targetHolder.add(lblRepeat, "repeat");
+        g.gridy = y++;
+        g.insets = new Insets(10, 0, 3, 0);
+        form.add(lblTarget, g);
+        g.gridy = y++;
+        g.insets = new Insets(0, 0, 0, 0);
+        form.add(targetHolder, g);
 
         // Bagian jadwal waktu: hanya tampil ketika tipe "Frekuensi" dipilih
         DefaultListModel<String> timeModel = new DefaultListModel<>();
@@ -286,6 +302,9 @@ public class ManageHabitPanel extends JPanel {
                 timeModel.addElement(t);
             }
         }
+        // "Repetisi" otomatis = jumlah waktu pada jadwal
+        Runnable updateRepeat = () -> lblRepeat.setText(timeModel.size() + "x per hari");
+        updateRepeat.run();
         JSpinner spnHour = new JSpinner(new SpinnerNumberModel(7, 0, 23, 1));
         JSpinner spnMinute = new JSpinner(new SpinnerNumberModel(0, 0, 59, 1));
         spnHour.setEditor(new JSpinner.NumberEditor(spnHour, "00"));
@@ -354,6 +373,7 @@ public class ManageHabitPanel extends JPanel {
             for (String t : all) {
                 timeModel.addElement(t);
             }
+            updateRepeat.run();
             return true;
         };
         btnAddTime.addActionListener(e -> addTime.get());
@@ -365,6 +385,7 @@ public class ManageHabitPanel extends JPanel {
                 return;
             }
             timeModel.remove(idx);
+            updateRepeat.run();
         });
 
         // Tampilkan/sembunyikan bagian jadwal sesuai tipe; target tidak dipakai untuk Frekuensi
@@ -375,12 +396,16 @@ public class ManageHabitPanel extends JPanel {
                 spnTarget.setValue(1);
             }
             spnTarget.setEnabled(!frequency);
+            lblTarget.setText(frequency ? "Repetisi" : "Target Frekuensi");
+            targetCards.show(targetHolder, frequency ? "repeat" : "target");
             dialog.pack();
         };
         cmbType.addActionListener(e -> syncType.run());
         boolean startFrequency = "FREKUENSI".equals(cmbType.getSelectedItem());
         schedulePanel.setVisible(startFrequency);
         spnTarget.setEnabled(!startFrequency);
+        lblTarget.setText(startFrequency ? "Repetisi" : "Target Frekuensi");
+        targetCards.show(targetHolder, startFrequency ? "repeat" : "target");
         main.add(form, BorderLayout.CENTER);
 
         CustomButton btnCancel = new CustomButton("Batal", CustomButton.NEUTRAL).compact(100);
