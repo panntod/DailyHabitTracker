@@ -31,7 +31,7 @@ public class DatabaseConnection {
         String port = getEnvOrProp("DB_PORT", props.getProperty("db.port", "5432"));
         String dbName = getEnvOrProp("DB_NAME", props.getProperty("db.name", "daily_habit_tracker"));
         this.user = getEnvOrProp("DB_USER", props.getProperty("db.user", System.getProperty("user.name", "postgres")));
-        this.password = getEnvOrProp("DB_PASSWORD", props.getProperty("db.password", "postgres"));
+        this.password = getEnvOrProp("DB_PASSWORD", props.getProperty("db.password", ""));
 
         this.url = String.format("jdbc:postgresql://%s:%s/%s", host, port, dbName);
 
