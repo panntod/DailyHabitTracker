@@ -5,7 +5,7 @@ import com.dailyhabit.view.LoginFrame;
 
 import javax.swing.*;
 
-public class Main {
+public class main {
     public static void main(String[] args) {
         // Tampilan memakai komponen kustom (Theme, gradasi, kartu membulat), sehingga
         // Look and Feel sistem tidak dipakai agar hasilnya sama di semua OS.

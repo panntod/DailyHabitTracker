@@ -21,6 +21,7 @@ public abstract class Habit {
     // Runtime state for progress calculation
     private int completedCount;
     private boolean completedToday;
+    private int todayCount;   // jumlah penyelesaian yang tercatat hari ini (dasar tombol Batalkan)
 
     public Habit() {
         this.active = true;
@@ -132,6 +133,14 @@ public abstract class Habit {
 
     public void setCompletedToday(boolean completedToday) {
         this.completedToday = completedToday;
+    }
+
+    public int getTodayCount() {
+        return todayCount;
+    }
+
+    public void setTodayCount(int todayCount) {
+        this.todayCount = todayCount;
     }
 
     @Override

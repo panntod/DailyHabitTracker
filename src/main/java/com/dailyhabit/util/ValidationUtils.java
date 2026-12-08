@@ -1,6 +1,10 @@
 package com.dailyhabit.util;
 
+import java.util.regex.Pattern;
+
 public class ValidationUtils {
+
+    private static final Pattern TIME_PATTERN = Pattern.compile("^([01]?\\d|2[0-3])[:.]([0-5]\\d)$");
 
     public static boolean isBlank(String str) {
         return str == null || str.trim().isEmpty();
@@ -22,5 +26,21 @@ public class ValidationUtils {
         if (number <= 0) {
             throw new IllegalArgumentException(fieldName + " harus berupa angka lebih besar dari 0.");
         }
+    }
+
+        /** Memeriksa apakah teks berformat jam:menit 24 jam yang valid (07:30 atau 07.30). */
+    public static boolean isValidTime(String value) {
+        return value != null && TIME_PATTERN.matcher(value.trim()).matches();
+    }
+
+    /** Mengubah teks jam yang valid menjadi format baku "HH:mm"; melempar exception bila tidak valid. */
+    public static String normalizeTime(String value) {
+        if (!isValidTime(value)) {
+            throw new IllegalArgumentException("Format waktu '" + (value == null ? "" : value.trim())
+                    + "' tidak valid. Gunakan format jam:menit 24 jam, contoh 07:30.");
+        }
+        java.util.regex.Matcher m = TIME_PATTERN.matcher(value.trim());
+        m.matches();
+        return String.format("%02d:%s", Integer.parseInt(m.group(1)), m.group(2));
     }
 }

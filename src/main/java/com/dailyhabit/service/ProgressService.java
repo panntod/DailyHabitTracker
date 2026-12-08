@@ -30,16 +30,20 @@ public class ProgressService {
         if (habit == null) return;
         LocalDate today = LocalDate.now();
 
-        boolean doneToday = habitLogRepository.isCompletedOnDate(habit.getIdHabit(), today);
-        habit.setCompletedToday(doneToday);
-
         if (habit instanceof DailyHabit) {
-            habit.setCompletedCount(doneToday ? 1 : 0);
+            int countToday = habitLogRepository.countCompletionsOnDate(habit.getIdHabit(), today);
+            habit.setCompletedCount(countToday);
+            habit.setTodayCount(countToday);
+            habit.setCompletedToday(countToday >= habit.getTarget());
         } else if (habit instanceof WeeklyHabit) {
             LocalDate startOfWeek = DateUtils.getStartOfWeek(today);
             LocalDate endOfWeek = DateUtils.getEndOfWeek(today);
             int countThisWeek = habitLogRepository.countCompletionsBetween(habit.getIdHabit(), startOfWeek, endOfWeek);
             habit.setCompletedCount(countThisWeek);
+            // Habit mingguan baru "selesai" bila target minggu ini tercapai (bukan sekadar sudah dicatat hari ini)
+            habit.setCompletedToday(countThisWeek >= habit.getTarget());
+            // Pembatalan hanya bisa menghapus catatan hari ini, jadi hitung catatan hari ini secara terpisah
+            habit.setTodayCount(habitLogRepository.countCompletionsOnDate(habit.getIdHabit(), today));
         }
     }
 

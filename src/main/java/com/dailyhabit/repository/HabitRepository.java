@@ -3,6 +3,7 @@ package com.dailyhabit.repository;
 import com.dailyhabit.config.DatabaseConnection;
 import com.dailyhabit.model.Category;
 import com.dailyhabit.model.DailyHabit;
+import com.dailyhabit.model.FrequencyHabit;
 import com.dailyhabit.model.Habit;
 import com.dailyhabit.model.WeeklyHabit;
 
@@ -19,8 +20,8 @@ public class HabitRepository {
     }
 
     public Habit save(Habit habit) throws SQLException {
-        String sql = "INSERT INTO habits (user_id, category_id, name, description, habit_type, target, created_at, is_active) " +
-                     "VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, created_at";
+        String sql = "INSERT INTO habits (user_id, category_id, name, description, habit_type, target, created_at, is_active, schedule_times) " +
+                     "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, created_at";
         try (Connection conn = dbConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, habit.getUserId());
@@ -32,6 +33,7 @@ public class HabitRepository {
             LocalDateTime now = habit.getCreatedAt() != null ? habit.getCreatedAt() : LocalDateTime.now();
             ps.setTimestamp(7, Timestamp.valueOf(now));
             ps.setBoolean(8, habit.isActive());
+            ps.setString(9, scheduleOf(habit));
 
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
@@ -45,17 +47,19 @@ public class HabitRepository {
     }
 
     public boolean update(Habit habit) throws SQLException {
-        String sql = "UPDATE habits SET category_id = ?, name = ?, description = ?, target = ?, is_active = ? " +
+        String sql = "UPDATE habits SET category_id = ?, name = ?, description = ?, habit_type = ?, target = ?, is_active = ?, schedule_times = ? " +
                      "WHERE id = ? AND user_id = ?";
         try (Connection conn = dbConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, habit.getCategory().getId());
             ps.setString(2, habit.getNamaHabit());
             ps.setString(3, habit.getDeskripsi());
-            ps.setInt(4, habit.getTarget());
-            ps.setBoolean(5, habit.isActive());
-            ps.setInt(6, habit.getIdHabit());
-            ps.setInt(7, habit.getUserId());
+            ps.setString(4, habit.getHabitType());
+            ps.setInt(5, habit.getTarget());
+            ps.setBoolean(6, habit.isActive());
+            ps.setString(7, scheduleOf(habit));
+            ps.setInt(8, habit.getIdHabit());
+            ps.setInt(9, habit.getUserId());
             return ps.executeUpdate() > 0;
         }
     }
@@ -72,7 +76,7 @@ public class HabitRepository {
 
     public Habit findById(int habitId, int userId) throws SQLException {
         String sql = "SELECT h.id, h.user_id, h.category_id, c.name AS category_name, " +
-                     "h.name, h.description, h.habit_type, h.target, h.created_at, h.is_active " +
+                     "h.name, h.description, h.habit_type, h.target, h.created_at, h.is_active, h.schedule_times " +
                      "FROM habits h " +
                      "JOIN categories c ON h.category_id = c.id " +
                      "WHERE h.id = ? AND h.user_id = ?";
@@ -93,7 +97,7 @@ public class HabitRepository {
         List<Habit> list = new ArrayList<>();
         StringBuilder sql = new StringBuilder(
                 "SELECT h.id, h.user_id, h.category_id, c.name AS category_name, " +
-                "h.name, h.description, h.habit_type, h.target, h.created_at, h.is_active " +
+                "h.name, h.description, h.habit_type, h.target, h.created_at, h.is_active, h.schedule_times " +
                 "FROM habits h " +
                 "JOIN categories c ON h.category_id = c.id " +
                 "WHERE h.user_id = ? "
@@ -118,7 +122,7 @@ public class HabitRepository {
     public List<Habit> searchByUser(int userId, String keyword) throws SQLException {
         List<Habit> list = new ArrayList<>();
         String sql = "SELECT h.id, h.user_id, h.category_id, c.name AS category_name, " +
-                     "h.name, h.description, h.habit_type, h.target, h.created_at, h.is_active " +
+                     "h.name, h.description, h.habit_type, h.target, h.created_at, h.is_active, h.schedule_times " +
                      "FROM habits h " +
                      "JOIN categories c ON h.category_id = c.id " +
                      "WHERE h.user_id = ? AND (LOWER(h.name) LIKE LOWER(?) OR LOWER(c.name) LIKE LOWER(?)) " +
@@ -152,6 +156,14 @@ public class HabitRepository {
         return 0;
     }
 
+    /** Teks jadwal untuk kolom schedule_times; null untuk habit selain FREQUENCY. */
+    private static String scheduleOf(Habit habit) {
+        if (habit instanceof FrequencyHabit) {
+            return ((FrequencyHabit) habit).getJadwalAsString();
+        }
+        return null;
+    }
+
     private Habit mapRowToHabit(ResultSet rs) throws SQLException {
         int id = rs.getInt("id");
         int userId = rs.getInt("user_id");
@@ -170,6 +182,10 @@ public class HabitRepository {
         Habit habit;
         if ("WEEKLY".equalsIgnoreCase(habitType)) {
             habit = new WeeklyHabit(id, userId, name, description, category, target, createdAt, isActive);
+        } else if ("FREQUENCY".equalsIgnoreCase(habitType)) {
+            FrequencyHabit frequencyHabit = new FrequencyHabit(id, userId, name, description, category, target, createdAt, isActive);
+            frequencyHabit.setJadwalFromString(rs.getString("schedule_times"));
+            habit = frequencyHabit;
         } else {
             habit = new DailyHabit(id, userId, name, description, category, target, createdAt, isActive);
         }

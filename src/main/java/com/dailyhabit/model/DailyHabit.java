@@ -29,15 +29,13 @@ public class DailyHabit extends Habit {
     /**
      * Polymorphic implementation:
      * Daily habit progress is based on today's completion status and daily target.
-     * If completed today, it counts towards the daily target.
+     * Every completion today counts towards the daily target.
      */
     @Override
     public double getProgress() {
         if (getTarget() <= 0) {
             return 0.0;
         }
-        // If completedToday is true and completedCount hasn't been set specifically,
-        // we count completedToday as at least 1.
         int current = getCompletedCount();
         if (current == 0 && isCompletedToday()) {
             current = 1;

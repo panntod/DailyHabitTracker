@@ -1,41 +1,54 @@
+
 package com.dailyhabit.view.components;
 
-import javax.swing.JComponent;
-import java.awt.Dimension;
+import javax.swing.*;
+import java.awt.*;
 
-/**
- * Latar gradasi untuk layar Login/Registrasi. Kartu form ditempatkan di tengah dan
- * lebarnya mengikuti lebar jendela (dibatasi min/maks), sehingga tampilan tetap
- * proporsional saat jendela diperbesar, diperkecil, atau di-maximize.
- */
-public class AuthBackground extends GradientPanel {
-    private static final int MIN_CARD_WIDTH = 460;
-    private static final int MAX_CARD_WIDTH = 800;
-    private static final double WIDTH_RATIO = 0.55;
-    private static final int MARGIN = 24;
+public class AuthBackground extends JPanel {
+    private final JComponent content;
 
-    private final JComponent card;
+    public AuthBackground(JComponent content) {
+        this.content = content;
 
-    public AuthBackground(JComponent card) {
-        super(Theme.SIDEBAR_TOP, Theme.SIDEBAR_BOTTOM);
-        this.card = card;
-        setLayout(null);
-        add(card);
+        setLayout(new GridBagLayout());
+        setBackground(Theme.BG);
+
+        GridBagConstraints g = new GridBagConstraints();
+        g.gridx = 0;
+        g.gridy = 0;
+        g.weightx = 1;
+        g.weighty = 1;
+        g.fill = GridBagConstraints.NONE;
+        g.anchor = GridBagConstraints.CENTER;
+
+        content.setPreferredSize(new Dimension(440, 560));
+
+        add(content, g);
     }
 
     @Override
-    public void doLayout() {
-        int w = getWidth(), h = getHeight();
-        Dimension pref = card.getPreferredSize();
-        int cw = (int) Math.max(MIN_CARD_WIDTH, Math.min(MAX_CARD_WIDTH, w * WIDTH_RATIO));
-        cw = Math.max(cw, pref.width);          // jangan lebih sempit dari ukuran ideal (agar isi tidak terjepit)
-        cw = Math.min(cw, w - 2 * MARGIN);
-        int ch = Math.min(pref.height, h - 2 * MARGIN);
-        card.setBounds((w - cw) / 2, (h - ch) / 2, cw, ch);
-    }
+    protected void paintComponent(Graphics g) {
+        super.paintComponent(g);
 
-    @Override
-    public Dimension getPreferredSize() {
-        return new Dimension(1000, 720);
+        Graphics2D g2 = Theme.aa(g);
+
+        // Subtle purple accent
+        g2.setColor(new Color(139, 92, 246, 18));
+        g2.fillOval(
+                getWidth() - 300,
+                -150,
+                400,
+                400
+        );
+
+        g2.setColor(new Color(124, 58, 237, 12));
+        g2.fillOval(
+                -200,
+                getHeight() - 250,
+                400,
+                400
+        );
+
+        g2.dispose();
     }
 }
