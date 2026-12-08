@@ -2,6 +2,7 @@ package com.dailyhabit.repository;
 
 import com.dailyhabit.config.DatabaseConnection;
 import com.dailyhabit.model.HabitLog;
+import com.dailyhabit.util.DateUtils;
 
 import java.sql.*;
 import java.time.LocalDate;
@@ -56,8 +57,21 @@ public class HabitLogRepository {
                 if ("DAILY".equalsIgnoreCase(habitType) && completedCount >= target) {
                     throw new IllegalStateException("Target habit hari ini sudah tercapai.");
                 }
-                if ("WEEKLY".equalsIgnoreCase(habitType) && completedCount > 0) {
-                    throw new IllegalStateException("Habit mingguan ini sudah diselesaikan hari ini.");
+                if ("WEEKLY".equalsIgnoreCase(habitType)) {
+                    int weekCount;
+                    try (PreparedStatement ps = conn.prepareStatement(
+                            "SELECT COUNT(*) FROM habit_logs WHERE habit_id = ? AND completion_date BETWEEN ? AND ?")) {
+                        ps.setInt(1, habitId);
+                        ps.setDate(2, Date.valueOf(DateUtils.getStartOfWeek(date)));
+                        ps.setDate(3, Date.valueOf(DateUtils.getEndOfWeek(date)));
+                        try (ResultSet rs = ps.executeQuery()) {
+                            rs.next();
+                            weekCount = rs.getInt(1);
+                        }
+                    }
+                    if (weekCount >= target) {
+                        throw new IllegalStateException("Target habit minggu ini sudah tercapai.");
+                    }
                 }
 
                 try (PreparedStatement ps = conn.prepareStatement(insertSql)) {

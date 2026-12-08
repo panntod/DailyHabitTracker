@@ -1,7 +1,6 @@
 package com.dailyhabit.service;
 
 import com.dailyhabit.model.DailyHabit;
-import com.dailyhabit.model.FrequencyHabit;
 import com.dailyhabit.model.Habit;
 import com.dailyhabit.model.WeeklyHabit;
 import com.dailyhabit.repository.HabitLogRepository;
@@ -34,17 +33,17 @@ public class ProgressService {
         if (habit instanceof DailyHabit) {
             int countToday = habitLogRepository.countCompletionsOnDate(habit.getIdHabit(), today);
             habit.setCompletedCount(countToday);
+            habit.setTodayCount(countToday);
             habit.setCompletedToday(countToday >= habit.getTarget());
         } else if (habit instanceof WeeklyHabit) {
-            boolean doneToday = habitLogRepository.isCompletedOnDate(habit.getIdHabit(), today);
-            habit.setCompletedToday(doneToday);
             LocalDate startOfWeek = DateUtils.getStartOfWeek(today);
             LocalDate endOfWeek = DateUtils.getEndOfWeek(today);
             int countThisWeek = habitLogRepository.countCompletionsBetween(habit.getIdHabit(), startOfWeek, endOfWeek);
             habit.setCompletedCount(countThisWeek);
-        }
-        if (habit instanceof FrequencyHabit) {
-            habit.setCompletedCount(habit.isCompletedToday() ? habit.getTarget() : 0);
+            // Habit mingguan baru "selesai" bila target minggu ini tercapai (bukan sekadar sudah dicatat hari ini)
+            habit.setCompletedToday(countThisWeek >= habit.getTarget());
+            // Pembatalan hanya bisa menghapus catatan hari ini, jadi hitung catatan hari ini secara terpisah
+            habit.setTodayCount(habitLogRepository.countCompletionsOnDate(habit.getIdHabit(), today));
         }
     }
 

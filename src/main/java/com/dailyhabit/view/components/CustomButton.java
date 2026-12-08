@@ -28,6 +28,7 @@ public class CustomButton extends JButton {
 
     private boolean hover;
     private boolean ghostStyle;
+    private boolean completedStyle;
 
     public CustomButton(String text) {
         this(text, Theme.PRIMARY, Theme.PRIMARY);
@@ -95,6 +96,15 @@ public class CustomButton extends JButton {
     }
 
     /**
+     * Completed button: solid gray (NEUTRAL), penanda aktivitas sudah selesai (tanpa efek hover).
+     */
+    public CustomButton completed() {
+        completedStyle = true;
+        repaint();
+        return this;
+    }
+
+    /**
      * Ghost button: white background, purple border and text.
      */
     public CustomButton ghost() {
@@ -120,6 +130,11 @@ public class CustomButton extends JButton {
             g2.fillRoundRect(0, 0, width, height, arc, arc);
 
             setForeground(new Color(0xA3A7B5));
+        } else if (completedStyle) {
+            g2.setColor(NEUTRAL[0]);
+            g2.fillRoundRect(0, 0, width, height, arc, arc);
+
+            setForeground(Color.WHITE);
         } else if (ghostStyle) {
             g2.setColor(Color.WHITE);
             g2.fillRoundRect(0, 0, width, height, arc, arc);

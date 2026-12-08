@@ -248,7 +248,8 @@ public class DashboardFrame extends JFrame {
         } else {
             for (Habit habit : habits) {
                 HabitCard card = new HabitCard(habit,
-                        h -> HabitToggle.toggle(this, habitController, h, this::loadAllData));
+                        h -> HabitToggle.complete(this, habitController, h, this::loadAllData),
+                        h -> HabitToggle.undo(this, habitController, h, this::loadAllData));
                 card.setAlignmentX(Component.LEFT_ALIGNMENT);
                 card.setMaximumSize(new Dimension(Integer.MAX_VALUE, card.getPreferredSize().height));
                 dashboardHabitCardsPanel.add(card);

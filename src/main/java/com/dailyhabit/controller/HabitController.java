@@ -208,8 +208,11 @@ public class HabitController {
             @Override
             protected void done() {
                 try {
-                    get();
-                    onSuccess.run();
+                    if (get()) {
+                        onSuccess.run();
+                    } else {
+                        onError.accept("Tidak ada penyelesaian hari ini yang bisa dibatalkan.");
+                    }
                 } catch (Exception e) {
                     Throwable cause = e.getCause() != null ? e.getCause() : e;
                     onError.accept(cause.getMessage());

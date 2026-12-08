@@ -4,6 +4,8 @@ import com.dailyhabit.model.DailyHabit;
 import com.dailyhabit.model.FrequencyHabit;
 import com.dailyhabit.model.Habit;
 
+import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -12,6 +14,7 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.plaf.basic.BasicProgressBarUI;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GradientPaint;
@@ -20,10 +23,16 @@ import java.awt.Graphics2D;
 import java.awt.GridBagLayout;
 import java.util.function.Consumer;
 
-/** Kartu satu habit: nama, kategori, progress bar, dan tombol Selesaikan / Batal Selesai. */
+/**
+ * Kartu satu habit: nama, kategori, progress bar, tombol utama (Selesaikan / Lanjutkan / Selesai abu-abu)
+ * dan tombol Batalkan yang muncul selama masih ada penyelesaian hari ini.
+ */
 public class HabitCard extends RoundedPanel {
 
-    public HabitCard(Habit habit, Consumer<Habit> onToggle) {
+    /** Lebar area tombol dibuat tetap agar progress bar antar kartu tetap sejajar. */
+    private static final int BUTTONS_WIDTH = 100 + 8 + 140;
+
+    public HabitCard(Habit habit, Consumer<Habit> onComplete, Consumer<Habit> onUndo) {
         super(new BorderLayout(16, 6));
         setBorder(new EmptyBorder(14, 20, 18, 20));
 
@@ -90,19 +99,39 @@ public class HabitCard extends RoundedPanel {
         center.add(top, BorderLayout.NORTH);
         center.add(progressRow, BorderLayout.SOUTH);
 
-        String actionLabel = habit.isCompletedToday()
-                ? "Batal Selesai"
+        boolean done = habit.isCompletedToday();
+        String actionLabel = done
+                ? "Selesai"
                 : habit.getCompletedCount() > 0
                         ? "Lanjutkan (" + habit.getCompletedCount() + "/" + habit.getTarget() + ")"
                         : "Selesaikan";
-        CustomButton action = habit.isCompletedToday()
-                ? new CustomButton(actionLabel, CustomButton.NEUTRAL)
-                : new CustomButton(actionLabel);
-        action.addActionListener(e -> { if (onToggle != null) onToggle.accept(habit); });
+        CustomButton action;
+        if (done) {
+            // Habit selesai: tombol abu-abu hanya sebagai penanda; pembatalan lewat tombol "Batalkan"
+            action = new CustomButton(actionLabel).completed();
+            action.setCursor(Cursor.getDefaultCursor());
+        } else {
+            action = new CustomButton(actionLabel);
+            action.addActionListener(e -> { if (onComplete != null) onComplete.accept(habit); });
+        }
+
+        // "Batalkan" tampil selama masih ada penyelesaian hari ini, jadi bisa diklik berulang sampai kembali ke 0
+        JPanel buttons = new JPanel();
+        buttons.setLayout(new BoxLayout(buttons, BoxLayout.X_AXIS));
+        buttons.setOpaque(false);
+        buttons.setPreferredSize(new Dimension(BUTTONS_WIDTH, 36));
+        buttons.add(Box.createHorizontalGlue());
+        if (habit.getTodayCount() > 0) {
+            CustomButton undo = new CustomButton("Batalkan").ghost().compact(100);
+            undo.addActionListener(e -> { if (onUndo != null) onUndo.accept(habit); });
+            buttons.add(undo);
+            buttons.add(Box.createHorizontalStrut(8));
+        }
+        buttons.add(action);
 
         JPanel buttonWrap = new JPanel(new GridBagLayout());   // agar tombol tidak melar vertikal
         buttonWrap.setOpaque(false);
-        buttonWrap.add(action);
+        buttonWrap.add(buttons);
 
         add(center, BorderLayout.CENTER);
         add(buttonWrap, BorderLayout.EAST);
