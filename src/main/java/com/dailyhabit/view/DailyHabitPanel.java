@@ -13,17 +13,13 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
-import javax.swing.Timer;
 import javax.swing.border.EmptyBorder;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 public class DailyHabitPanel extends JPanel {
     private final HabitController habitController;
@@ -31,12 +27,9 @@ public class DailyHabitPanel extends JPanel {
     private JPanel cardsContainer;
     private JLabel lblStatus;
 
-    /** Jeda agar habit yang baru selesai tampil sebagai "Selesai" (abu-abu) dulu sebelum pindah ke bawah. */
-    private static final int SETTLE_DELAY_MS = 1000;
+    /** Urutan tampil: belum selesai di atas, selesai di bawah (dengan jeda setelah selesai/batal). */
+    private final HabitOrdering ordering = new HabitOrdering();
     private List<Habit> lastHabits = new ArrayList<>();
-    private List<Integer> displayOrder = new ArrayList<>();
-    private boolean keepOrder;
-    private Timer settleTimer;
 
     public DailyHabitPanel(HabitController habitController, Runnable onDataChanged) {
         this.habitController = habitController;
@@ -87,38 +80,9 @@ public class DailyHabitPanel extends JPanel {
         );
     }
 
-    /**
-     * Setelah selesai/undo: kartu tetap di posisinya dulu supaya perubahan tombolnya terlihat,
-     * lalu setelah jeda singkat daftar diurutkan ulang (belum selesai di atas, selesai di bawah).
-     */
-    private void holdOrderThenSettle() {
-        keepOrder = true;
-        if (settleTimer != null) settleTimer.stop();
-        settleTimer = new Timer(SETTLE_DELAY_MS, e -> {
-            keepOrder = false;
-            renderHabitCards(lastHabits);
-        });
-        settleTimer.setRepeats(false);
-        settleTimer.start();
-    }
-
-    /** Urutan tampil: habit belum selesai di atas, selesai di bawah (urutan asal tetap terjaga). */
-    private List<Habit> orderForDisplay(List<Habit> habits) {
-        List<Habit> ordered = new ArrayList<>(habits);
-        if (keepOrder) {
-            Map<Integer, Integer> position = new HashMap<>();
-            for (int i = 0; i < displayOrder.size(); i++) position.put(displayOrder.get(i), i);
-            ordered.sort(Comparator.comparingInt(h -> position.getOrDefault(h.getIdHabit(), Integer.MAX_VALUE)));
-        } else {
-            ordered.sort(Comparator.comparing(Habit::isCompletedToday));   // false (belum) dulu; sort stabil
-        }
-        return ordered;
-    }
-
     private void renderHabitCards(List<Habit> habits) {
         lastHabits = habits == null ? new ArrayList<>() : habits;
-        List<Habit> ordered = orderForDisplay(lastHabits);   // harus dihitung sebelum displayOrder direset
-        displayOrder = new ArrayList<>();
+        List<Habit> ordered = ordering.arrange(lastHabits);
         cardsContainer.removeAll();
 
         if (habits == null || habits.isEmpty()) {
@@ -131,9 +95,8 @@ public class DailyHabitPanel extends JPanel {
             lblStatus.setText(completed + " dari " + habits.size() + " habit selesai hari ini.");
 
             for (Habit habit : ordered) {
-                displayOrder.add(habit.getIdHabit());
                 Runnable afterChange = () -> {
-                    holdOrderThenSettle();
+                    ordering.holdThenSettle(() -> renderHabitCards(lastHabits));
                     loadDailyHabits();
                     if (onDataChanged != null) onDataChanged.run();
                 };

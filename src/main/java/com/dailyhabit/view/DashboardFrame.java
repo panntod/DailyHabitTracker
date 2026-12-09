@@ -30,6 +30,7 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.util.ArrayList;
 import java.util.List;
 
 /** Frame utama: Sidebar + header + konten berganti via CardLayout. */
@@ -54,6 +55,8 @@ public class DashboardFrame extends JFrame {
     private ProgressCard cardPendingToday;
     private ProgressCard cardProgressPercent;
     private JPanel dashboardHabitCardsPanel;
+    private final HabitOrdering habitOrdering = new HabitOrdering();
+    private List<Habit> lastDashboardHabits = new ArrayList<>();
     private JLabel lblStreakCurrent;
     private JLabel lblStreakLongest;
     private JLabel lblComplianceRate;
@@ -228,6 +231,36 @@ public class DashboardFrame extends JFrame {
         );
     }
 
+    /** Daftar habit di Dashboard: belum selesai di atas, selesai di bawah (sama seperti halaman Habit Hari Ini). */
+    private void renderDashboardHabitCards(List<Habit> habits) {
+        lastDashboardHabits = habits == null ? new ArrayList<>() : habits;
+        List<Habit> ordered = habitOrdering.arrange(lastDashboardHabits);
+
+        dashboardHabitCardsPanel.removeAll();
+        if (ordered.isEmpty()) {
+            JLabel empty = Theme.statusLabel("Belum ada habit. Tambahkan habit baru di menu Kelola Habit.");
+            empty.setAlignmentX(Component.LEFT_ALIGNMENT);
+            dashboardHabitCardsPanel.add(empty);
+        } else {
+            // Setelah selesai/batal: kartu tetap di tempatnya sebentar, lalu daftar dirapikan ulang
+            Runnable afterChange = () -> {
+                habitOrdering.holdThenSettle(() -> renderDashboardHabitCards(lastDashboardHabits));
+                loadAllData();
+            };
+            for (Habit habit : ordered) {
+                HabitCard card = new HabitCard(habit,
+                        h -> HabitToggle.complete(this, habitController, h, afterChange),
+                        h -> HabitToggle.undo(this, habitController, h, afterChange));
+                card.setAlignmentX(Component.LEFT_ALIGNMENT);
+                card.setMaximumSize(new Dimension(Integer.MAX_VALUE, card.getPreferredSize().height));
+                dashboardHabitCardsPanel.add(card);
+                dashboardHabitCardsPanel.add(Box.createVerticalStrut(12));
+            }
+        }
+        dashboardHabitCardsPanel.revalidate();
+        dashboardHabitCardsPanel.repaint();
+    }
+
     private void renderDashboardData(ProgressController.DashboardData data) {
         ProgressService.DailySummary sum = data.getSummary();
         int pct = (int) Math.round(sum.getPercentage());
@@ -238,26 +271,7 @@ public class DashboardFrame extends JFrame {
         cardProgressPercent.updateData(pct + "%",
                 sum.getCompletedHabits() + " dari " + sum.getTotalHabits() + " selesai", pct);
 
-        dashboardHabitCardsPanel.removeAll();
-        List<Habit> habits = data.getHabits();
-
-        if (habits.isEmpty()) {
-            JLabel empty = Theme.statusLabel("Belum ada habit. Tambahkan habit baru di menu Kelola Habit.");
-            empty.setAlignmentX(Component.LEFT_ALIGNMENT);
-            dashboardHabitCardsPanel.add(empty);
-        } else {
-            for (Habit habit : habits) {
-                HabitCard card = new HabitCard(habit,
-                        h -> HabitToggle.complete(this, habitController, h, this::loadAllData),
-                        h -> HabitToggle.undo(this, habitController, h, this::loadAllData));
-                card.setAlignmentX(Component.LEFT_ALIGNMENT);
-                card.setMaximumSize(new Dimension(Integer.MAX_VALUE, card.getPreferredSize().height));
-                dashboardHabitCardsPanel.add(card);
-                dashboardHabitCardsPanel.add(Box.createVerticalStrut(12));
-            }
-        }
-        dashboardHabitCardsPanel.revalidate();
-        dashboardHabitCardsPanel.repaint();
+        renderDashboardHabitCards(data.getHabits());
 
         lblStreakCurrent.setText(data.getStreak().getCurrentStreak() + " hari");
         lblStreakLongest.setText(data.getStreak().getLongestStreak() + " hari");
