@@ -2,6 +2,7 @@ package com.dailyhabit.view;
 
 import com.dailyhabit.controller.HabitController;
 import com.dailyhabit.model.Habit;
+import com.dailyhabit.view.components.ConfirmDialog;
 
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
@@ -17,12 +18,13 @@ final class HabitToggle {
 
     /** Mencatat satu penyelesaian hari ini. */
     static void complete(Component parent, HabitController controller, Habit habit, Runnable onDone) {
-        int confirm = JOptionPane.showConfirmDialog(parent,
+        boolean confirmed = ConfirmDialog.confirm(parent,
+                "Konfirmasi Penyelesaian",
                 "Lanjutkan menyelesaikan habit '" + habit.getNamaHabit()
-                        + "'? Progress saat ini: " + habit.getCompletedCount()
+                        + "'?\nProgress saat ini: " + habit.getCompletedCount()
                         + "/" + habit.getTarget() + ".",
-                "Konfirmasi Penyelesaian", JOptionPane.YES_NO_OPTION);
-        if (confirm != JOptionPane.YES_OPTION) return;
+                "Ya", "Batal");
+        if (!confirmed) return;
         controller.completeHabit(habit.getIdHabit(), LocalDate.now(),
                 () -> SwingUtilities.invokeLater(onDone),
                 error -> SwingUtilities.invokeLater(() ->
@@ -31,12 +33,13 @@ final class HabitToggle {
 
     /** Membatalkan satu penyelesaian terakhir hari ini. Bisa diulang sampai tidak ada lagi catatan hari ini. */
     static void undo(Component parent, HabitController controller, Habit habit, Runnable onDone) {
-        int confirm = JOptionPane.showConfirmDialog(parent,
+        boolean confirmed = ConfirmDialog.confirm(parent,
+                "Konfirmasi Pembatalan",
                 "Batalkan satu penyelesaian terakhir habit '" + habit.getNamaHabit()
-                        + "' hari ini? Progress saat ini: " + habit.getCompletedCount()
+                        + "' hari ini?\nProgress saat ini: " + habit.getCompletedCount()
                         + "/" + habit.getTarget() + ".",
-                "Konfirmasi Pembatalan", JOptionPane.YES_NO_OPTION);
-        if (confirm != JOptionPane.YES_OPTION) return;
+                "Ya", "Tidak");
+        if (!confirmed) return;
         controller.undoCompletion(habit.getIdHabit(), LocalDate.now(),
                 () -> SwingUtilities.invokeLater(onDone),
                 error -> SwingUtilities.invokeLater(() ->

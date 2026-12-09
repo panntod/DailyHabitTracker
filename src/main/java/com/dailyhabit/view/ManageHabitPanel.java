@@ -6,6 +6,7 @@ import com.dailyhabit.model.DailyHabit;
 import com.dailyhabit.model.FrequencyHabit;
 import com.dailyhabit.model.Habit;
 import com.dailyhabit.model.WeeklyHabit;
+import com.dailyhabit.view.components.ConfirmDialog;
 import com.dailyhabit.view.components.CustomButton;
 import com.dailyhabit.view.components.RoundedPanel;
 import com.dailyhabit.view.components.StyledTable;
@@ -77,7 +78,7 @@ public class ManageHabitPanel extends JPanel {
 
         CustomButton btnSearch = new CustomButton("Cari").compact(80);
         btnSearch.addActionListener(e -> performSearch());
-        CustomButton btnResetSearch = new CustomButton("Reset", CustomButton.NEUTRAL).compact(80);
+        CustomButton btnResetSearch = new CustomButton("Reset", CustomButton.NEUTRAL).outline().compact(80);
         btnResetSearch.addActionListener(e -> {
             txtSearch.setText("");
             loadHabits();
@@ -91,7 +92,7 @@ public class ManageHabitPanel extends JPanel {
 
         CustomButton btnAdd = new CustomButton("Tambah Habit Baru").compact(160);
         btnAdd.addActionListener(e -> showHabitDialog(null));
-        CustomButton btnEdit = new CustomButton("Edit", CustomButton.ACCENT).compact(80);
+        CustomButton btnEdit = new CustomButton("Edit", CustomButton.ACCENT).outline().compact(80);
         btnEdit.addActionListener(e -> handleEditSelected());
         CustomButton btnDelete = new CustomButton("Hapus", CustomButton.DANGER).compact(80);
         btnDelete.addActionListener(e -> handleDeleteSelected());
@@ -196,11 +197,12 @@ public class ManageHabitPanel extends JPanel {
         }
 
         Habit habit = loadedHabits.get(row);
-        int confirm = JOptionPane.showConfirmDialog(this,
+        boolean confirmed = ConfirmDialog.confirmDanger(this,
+                "Konfirmasi Hapus",
                 "Apakah Anda yakin ingin menghapus habit '" + habit.getNamaHabit() + "'?\nRiwayat terkait juga akan dihapus.",
-                "Konfirmasi Hapus", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+                "Ya, Hapus", "Batal");
 
-        if (confirm == JOptionPane.YES_OPTION) {
+        if (confirmed) {
             habitController.deleteHabit(habit.getIdHabit(),
                     () -> SwingUtilities.invokeLater(() -> {
                         JOptionPane.showMessageDialog(this, "Habit berhasil dihapus.", "Informasi", JOptionPane.INFORMATION_MESSAGE);
@@ -408,7 +410,7 @@ public class ManageHabitPanel extends JPanel {
         targetCards.show(targetHolder, startFrequency ? "repeat" : "target");
         main.add(form, BorderLayout.CENTER);
 
-        CustomButton btnCancel = new CustomButton("Batal", CustomButton.NEUTRAL).compact(100);
+        CustomButton btnCancel = new CustomButton("Batal", CustomButton.NEUTRAL).outline().compact(100);
         btnCancel.addActionListener(e -> dialog.dispose());
 
         CustomButton btnSave = new CustomButton(isEdit ? "Simpan" : "Tambah").compact(100);

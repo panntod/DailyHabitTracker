@@ -1,37 +1,53 @@
-
 package com.dailyhabit.view.components;
 
 import javax.swing.JButton;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.geom.RoundRectangle2D;
 
 public class CustomButton extends JButton {
 
+    public enum Style {
+        SOLID,
+        OUTLINE,
+        COMPLETED
+    }
+
+    public static final Color[] PRIMARY = {
+            Theme.PURPLE,
+            Theme.PRIMARY
+    };
+
     public static final Color[] NEUTRAL = {
-            new Color(0x9AA0B4),
-            new Color(0x7F86A0)
+            new Color(0x64748B),
+            new Color(0x475569)
     };
 
     public static final Color[] DANGER = {
-            new Color(0xF0617A),
-            new Color(0xE03A5E)
+            new Color(0xEF4444),
+            new Color(0xDC2626)
     };
 
     public static final Color[] ACCENT = {
             Theme.PURPLE,
-            new Color(0x9B5BE8)
+            new Color(0x7C3AED)
     };
 
-    private final Color c1;
-    private final Color c2;
+    private static final Color COMPLETED_BG = new Color(0x9AA0B4);
+    private static final Color DISABLED_BG = new Color(0xE5E7EF);
+    private static final Color DISABLED_FG = new Color(0xA3A7B5);
+    private static final Color OUTLINE_NEUTRAL_BORDER = new Color(0xCBD5E1);
+    private static final Color OUTLINE_NEUTRAL_FG = new Color(0x475569);
+
+    private Color c1;
+    private Color c2;
 
     private boolean hover;
-    private boolean ghostStyle;
-    private boolean completedStyle;
+    private Style style = Style.SOLID;
 
     public CustomButton(String text) {
-        this(text, Theme.PRIMARY, Theme.PRIMARY);
+        this(text, PRIMARY[0], PRIMARY[1]);
     }
 
     public CustomButton(String text, Color[] scheme) {
@@ -86,35 +102,70 @@ public class CustomButton extends JButton {
      * Primary button: solid purple.
      */
     public CustomButton primary() {
-        ghostStyle = false;
-
-        setForeground(Color.WHITE);
-        setBorderPainted(false);
-
+        this.c1 = PRIMARY[0];
+        this.c2 = PRIMARY[1];
+        this.style = Style.SOLID;
+        updateForeground(Color.WHITE);
         repaint();
         return this;
     }
 
     /**
-     * Completed button: solid gray (NEUTRAL), penanda aktivitas sudah selesai (tanpa efek hover).
+     * Danger button: solid red (untuk aksi hapus/destruktif).
+     */
+    public CustomButton danger() {
+        this.c1 = DANGER[0];
+        this.c2 = DANGER[1];
+        this.style = Style.SOLID;
+        updateForeground(Color.WHITE);
+        repaint();
+        return this;
+    }
+
+    /**
+     * Completed button: solid gray, penanda aktivitas sudah selesai (tanpa efek hover).
      */
     public CustomButton completed() {
-        completedStyle = true;
+        this.style = Style.COMPLETED;
+        updateForeground(Color.WHITE);
         repaint();
         return this;
     }
 
     /**
-     * Ghost button: white background, purple border and text.
+     * Outliner button: latar putih dengan garis tepi dan teks mengikuti skema warna tombol.
+     * Gunakan skema {@link #NEUTRAL} untuk tombol sekunder seperti Batal/Tidak/Reset.
      */
-    public CustomButton ghost() {
-        ghostStyle = true;
-
-        setForeground(Theme.PURPLE);
-        setBorderPainted(false);
-
+    public CustomButton outline() {
+        this.style = Style.OUTLINE;
+        updateForeground(isNeutralScheme() ? OUTLINE_NEUTRAL_FG : c1);
         repaint();
         return this;
+    }
+
+    /**
+     * Alias dari {@link #outline()} untuk kompatibilitas pemanggil yang sudah ada.
+     */
+    public CustomButton ghost() {
+        return outline();
+    }
+
+    private boolean isNeutralScheme() {
+        return NEUTRAL[0].equals(c1) && NEUTRAL[1].equals(c2);
+    }
+
+    private void updateForeground(Color fg) {
+        if (!fg.equals(getForeground())) {
+            setForeground(fg);
+        }
+    }
+
+    private static Color blend(Color a, Color b, float ratio) {
+        float inv = 1f - ratio;
+        int r = Math.round(a.getRed() * inv + b.getRed() * ratio);
+        int g = Math.round(a.getGreen() * inv + b.getGreen() * ratio);
+        int bl = Math.round(a.getBlue() * inv + b.getBlue() * ratio);
+        return new Color(r, g, bl);
     }
 
     @Override
@@ -126,42 +177,44 @@ public class CustomButton extends JButton {
         int arc = 14;
 
         if (!isEnabled()) {
-            g2.setColor(new Color(0xE5E7EF));
+            if (style == Style.OUTLINE) {
+                g2.setColor(Color.WHITE);
+                g2.fillRoundRect(0, 0, width, height, arc, arc);
+                g2.setColor(new Color(0xE2E8F0));
+                g2.setStroke(new BasicStroke(1.4f));
+                g2.draw(new RoundRectangle2D.Float(0.75f, 0.75f, width - 1.5f, height - 1.5f, arc, arc));
+                updateForeground(DISABLED_FG);
+            } else {
+                g2.setColor(DISABLED_BG);
+                g2.fillRoundRect(0, 0, width, height, arc, arc);
+                updateForeground(DISABLED_FG);
+            }
+        } else if (style == Style.COMPLETED) {
+            g2.setColor(COMPLETED_BG);
+            g2.fillRoundRect(0, 0, width, height, arc, arc);
+            updateForeground(Color.WHITE);
+        } else if (style == Style.OUTLINE) {
+            boolean neutral = isNeutralScheme();
+            Color bg = hover ? blend(Color.WHITE, c1, 0.08f) : Color.WHITE;
+            Color borderColor = neutral
+                    ? (hover ? c1 : OUTLINE_NEUTRAL_BORDER)
+                    : (hover ? c2 : c1);
+            Color fg = neutral
+                    ? (hover ? Theme.TEXT : OUTLINE_NEUTRAL_FG)
+                    : (hover ? c2 : c1);
+
+            g2.setColor(bg);
             g2.fillRoundRect(0, 0, width, height, arc, arc);
 
-            setForeground(new Color(0xA3A7B5));
-        } else if (completedStyle) {
-            g2.setColor(NEUTRAL[0]);
-            g2.fillRoundRect(0, 0, width, height, arc, arc);
+            g2.setColor(borderColor);
+            g2.setStroke(new BasicStroke(1.5f));
+            g2.draw(new RoundRectangle2D.Float(0.75f, 0.75f, width - 1.5f, height - 1.5f, arc, arc));
 
-            setForeground(Color.WHITE);
-        } else if (ghostStyle) {
-            g2.setColor(Color.WHITE);
-            g2.fillRoundRect(0, 0, width, height, arc, arc);
-
-            g2.setColor(hover
-                    ? Theme.PURPLE
-                    : new Color(0xD8C4F3));
-
-            g2.setStroke(new BasicStroke(1.4f));
-            g2.drawRoundRect(
-                    0, 0,
-                    width - 1, height - 1,
-                    arc, arc
-            );
-
-            setForeground(hover
-                    ? Theme.PURPLE.darker()
-                    : Theme.PURPLE);
-
+            updateForeground(fg);
         } else {
-            g2.setColor(hover
-                    ? new Color(0x9255D8)
-                    : Theme.PURPLE);
-
+            g2.setColor(hover ? c2 : c1);
             g2.fillRoundRect(0, 0, width, height, arc, arc);
-
-            setForeground(Color.WHITE);
+            updateForeground(Color.WHITE);
         }
 
         g2.dispose();

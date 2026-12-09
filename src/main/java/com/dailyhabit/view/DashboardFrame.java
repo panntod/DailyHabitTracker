@@ -7,6 +7,7 @@ import com.dailyhabit.model.Habit;
 import com.dailyhabit.model.User;
 import com.dailyhabit.service.ProgressService;
 import com.dailyhabit.view.components.HabitCard;
+import com.dailyhabit.view.components.ConfirmDialog;
 import com.dailyhabit.view.components.HeaderPanel;
 import com.dailyhabit.view.components.ProgressCard;
 import com.dailyhabit.view.components.RoundedPanel;
@@ -18,7 +19,6 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
@@ -279,10 +279,11 @@ public class DashboardFrame extends JFrame {
     }
 
     private void handleLogout() {
-        int confirm = JOptionPane.showConfirmDialog(this,
-                "Apakah Anda yakin ingin keluar?", "Konfirmasi Logout",
-                JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
-        if (confirm == JOptionPane.YES_OPTION) {
+        boolean confirmed = ConfirmDialog.confirm(this,
+                "Konfirmasi Logout",
+                "Apakah Anda yakin ingin keluar?",
+                "Ya, Keluar", "Batal");
+        if (confirmed) {
             LoginController.logout();
             new LoginFrame().setVisible(true);
             dispose();

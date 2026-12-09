@@ -122,7 +122,7 @@ public class HabitCard extends RoundedPanel {
         buttons.setPreferredSize(new Dimension(BUTTONS_WIDTH, 36));
         buttons.add(Box.createHorizontalGlue());
         if (habit.getTodayCount() > 0) {
-            CustomButton undo = new CustomButton("Batalkan").ghost().compact(100);
+            CustomButton undo = new CustomButton("Batalkan").outline().compact(100);
             undo.addActionListener(e -> { if (onUndo != null) onUndo.accept(habit); });
             buttons.add(undo);
             buttons.add(Box.createHorizontalStrut(8));
