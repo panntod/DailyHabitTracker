@@ -64,7 +64,7 @@ public class HistoryPanel extends JPanel {
 
         CustomButton btnFilter = new CustomButton("Filter").compact(90);
         btnFilter.addActionListener(e -> applyFilter());
-        CustomButton btnReset = new CustomButton("Reset", CustomButton.NEUTRAL).compact(90);
+        CustomButton btnReset = new CustomButton("Reset", CustomButton.NEUTRAL).outline().compact(90);
         btnReset.addActionListener(e -> resetFilter());
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
